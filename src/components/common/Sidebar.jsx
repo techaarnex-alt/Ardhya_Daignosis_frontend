@@ -9,6 +9,7 @@ export default function Sidebar() {
   const { view, setView, handleLogout, sidebarCollapsed, toggleSidebar, labProfile } = useApp();
 
   const isExpanded = !sidebarCollapsed;
+  const sidebarLabName = labProfile?.name?.trim().replace(/\bDiagnosis$/i, 'Diagnosis Center');
 
   const handleToggle = (e) => {
     e.stopPropagation();
@@ -47,7 +48,7 @@ export default function Sidebar() {
         <div className="sidebar-header">
           {isExpanded ? (
             <div className="brand-expanded-area">
-              <AradhyaMark compact labName={labProfile?.name} tagline={labProfile?.tagline} />
+              <AradhyaMark compact labName={sidebarLabName} tagline={labProfile?.tagline} />
               <button
                 type="button"
                 className="sidebar-toggle-btn"
