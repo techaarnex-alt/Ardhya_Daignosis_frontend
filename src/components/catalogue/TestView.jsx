@@ -233,12 +233,6 @@ export default function TestView({
             </>
           )}
 
-          {test.source && (
-            <div className="detail-item">
-              <span className="detail-label">Source</span>
-              <span className="detail-value">{test.source}</span>
-            </div>
-          )}
         </div>
 
         {test.note && (
