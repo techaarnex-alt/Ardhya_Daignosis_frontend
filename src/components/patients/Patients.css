@@ -605,3 +605,33 @@ label .required-star {
   min-height: 64px !important;
   line-height: 1.5 !important;
 }
+@supports (appearance: base-select) and selector(::picker(select)) {
+  .patient-visit-form .patient-title-select,
+  .patient-title-select::picker(select) {
+    appearance: base-select;
+  }
+
+  .patient-title-select::picker(select) {
+    max-block-size: min(16rem, 38dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin-block: 4px;
+    padding: 4px;
+    border: 1px solid #c5dfcd;
+    border-radius: 10px;
+    background: #fff;
+    color: #173826;
+    box-shadow: 0 8px 24px rgba(24, 63, 38, 0.14);
+  }
+
+  .patient-title-select option {
+    padding: 7px 10px;
+    border-radius: 5px;
+  }
+
+  .patient-title-select option:hover,
+  .patient-title-select option:focus-visible,
+  .patient-title-select option:checked {
+    background: #e8f5ed;
+  }
+}

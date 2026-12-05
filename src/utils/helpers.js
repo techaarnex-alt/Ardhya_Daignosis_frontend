@@ -81,10 +81,17 @@ export const patientName = (patient) => {
   return [patient.title, patient.name].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
 };
 
+const maleTitles = new Set(['mr.', 'shri.', 'master', 'mohd.', 'son of', 'md.']);
+const femaleTitles = new Set([
+  'mrs.', 'smt.', 'kumari', 'miss.', 'wife of', 'mother of',
+  'daughter of', 'ms.', 'miss./mrs.', 'selvi',
+]);
+
 export const genderForTitle = (title) => {
-  if (title === 'Mr.') return 'Male';
-  if (title === 'Mrs.' || title === 'Ms.') return 'Female';
-  return 'Other';
+  const normalizedTitle = String(title || '').trim().toLowerCase();
+  if (maleTitles.has(normalizedTitle)) return 'Male';
+  if (femaleTitles.has(normalizedTitle)) return 'Female';
+  return '';
 };
 
 export const numberFrom = (value) => {

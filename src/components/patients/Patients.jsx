@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { useApp } from '../../context/AppContext';
+import { PATIENT_TITLES } from '../../constants';
 import { api } from '../../api';
 import { date, genderForTitle } from '../../utils/helpers';
 import PatientList from './PatientList';
@@ -202,18 +203,6 @@ export default function Patients() {
     setPatientRecordId(patient.id);
     setView('patientrecord');
   };
-
-  // Automatically update gender when title is selected
-  const watchedTitle = watch('title');
-  useEffect(() => {
-    if (watchedTitle) {
-      const g = genderForTitle(watchedTitle);
-      if (g) {
-        setValue('gender', g, { shouldValidate: true });
-        setRegistrationGender(g);
-      }
-    }
-  }, [watchedTitle, setValue, setRegistrationGender]);
 
   const onFormSubmit = async (formData, event) => {
     if (registrationRef.current) {
@@ -434,16 +423,19 @@ export default function Patients() {
               Title <span className="required-star" style={{ fontWeight: 'bold' }}>*</span>
             </span>
             <select
-              {...register('title')}
-              className={errors.title ? 'input-error' : ''}
+              {...register('title', {
+                onChange: (event) => {
+                  const gender = genderForTitle(event.target.value);
+                  setValue('gender', gender, { shouldValidate: Boolean(gender) });
+                  setRegistrationGender(gender);
+                },
+              })}
+              className={`patient-title-select${errors.title ? ' input-error' : ''}`}
             >
               <option value="">Select title</option>
-              <option value="Mr.">Mr.</option>
-              <option value="Mrs.">Mrs.</option>
-              <option value="Ms.">Ms.</option>
-              <option value="Master">Master</option>
-              <option value="Baby">Baby</option>
-              <option value="Dr.">Dr.</option>
+              {PATIENT_TITLES.map((title) => (
+                <option key={title} value={title}>{title}</option>
+              ))}
             </select>
             {errors.title && (
               <span className="form-field-error">{errors.title.message}</span>

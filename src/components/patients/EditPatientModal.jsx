@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { PATIENT_TITLES } from '../../constants';
 import { genderForTitle, patientName } from '../../utils/helpers';
 import { LuSquarePen } from 'react-icons/lu';
 import './EditPatientModal.css';
@@ -77,10 +78,7 @@ export default function EditPatientModal({ patient, isOpen, onClose }) {
     setFormData((prev) => {
       const updated = { ...prev, [name]: value };
       if (name === 'title') {
-        const autoGender = genderForTitle(value);
-        if (autoGender) {
-          updated.gender = autoGender;
-        }
+        updated.gender = genderForTitle(value);
       }
       return updated;
     });
@@ -189,12 +187,12 @@ export default function EditPatientModal({ patient, isOpen, onClose }) {
                 required
               >
                 <option value="">Select title</option>
-                <option value="Mr.">Mr.</option>
-                <option value="Mrs.">Mrs.</option>
-                <option value="Ms.">Ms.</option>
-                <option value="Master">Master</option>
-                <option value="Baby">Baby</option>
-                <option value="Dr.">Dr.</option>
+                {formData.title && !PATIENT_TITLES.includes(formData.title) && (
+                  <option value={formData.title}>{formData.title}</option>
+                )}
+                {PATIENT_TITLES.map((title) => (
+                  <option key={title} value={title}>{title}</option>
+                ))}
               </select>
             </label>
 
