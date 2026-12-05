@@ -318,6 +318,10 @@
   font-size: 13px;
 }
 
+.ar-report-table tr.out-of-range td:nth-child(4) {
+  font-weight: 400;
+}
+
 /* interpretation / notes: Arial 9px */
 .ar-interpretation {
   font: 400 9px Arial, sans-serif;
