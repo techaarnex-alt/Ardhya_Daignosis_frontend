@@ -168,7 +168,16 @@ export default function Billing({
 
   const patientsById = new Map(patients.map((patient) => [patient.id, patient]));
   const registerQuery = registerSearch.trim().toLowerCase();
-  const matchingBills = pendingReports.filter((report) => {
+  // The register is a payment and invoice history, not only a due queue.
+  // Keeping settled reports here makes a paid invoice available for viewing
+  // and printing after its balance has reached zero.
+  const billingHistoryReports = reports.filter(
+    (report) =>
+      hasOutstandingDue(report) ||
+      Number(report.paid || 0) > 0 ||
+      Boolean(report.invoice)
+  );
+  const matchingBills = billingHistoryReports.filter((report) => {
     const patient = patientsById.get(report.patientId) || report.patientSnapshot;
     return [report.number, patientName(patient), patient?.patientNumber || report.patientId, patient?.mobile]
       .some((field) => String(field ?? '').toLowerCase().includes(registerQuery));
@@ -500,7 +509,10 @@ export default function Billing({
 
       <section className="panel billing-table-panel">
         <header className="billing-table-header">
-
+          <div>
+            <h2>Payment &amp; Invoice History</h2>
+            <p>Paid invoices remain available here for viewing and printing.</p>
+          </div>
           <span className="directory-count">{matchingBills.length} bills</span>
         </header>
 
@@ -607,7 +619,7 @@ export default function Billing({
                   <td colSpan="8" className="empty">
                     {registerQuery
                       ? 'No bills match your search.'
-                      : 'No unpaid or unsettled bills.'}
+                      : 'No payment or invoice history yet.'}
                   </td>
                 </tr>
               )}
