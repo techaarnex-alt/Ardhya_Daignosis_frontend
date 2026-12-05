@@ -267,6 +267,7 @@ export default function CategoryInvestigationPicker({
     const q = searchQuery.toLowerCase().trim();
     return activeGroupTests.filter((t) =>
       t.name.toLowerCase().includes(q) ||
+      (q === 'kft' && /\bkidney\s+function\s+test\b/i.test(t.name)) ||
       (t.category && t.category.toLowerCase().includes(q))
     );
   }, [activeGroupTests, searchQuery]);

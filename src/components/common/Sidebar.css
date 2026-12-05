@@ -6,7 +6,9 @@
 
 .app-shell {
   display: flex !important;
-  width: 100vw !important;
+  /* `100vw` includes the vertical scrollbar, which creates a page-level
+     horizontal scrollbar. Fill the available layout width instead. */
+  width: 100% !important;
   min-height: 100vh !important;
   background: #f8fcf9 !important;
   overflow-x: hidden !important;

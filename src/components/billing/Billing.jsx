@@ -4,6 +4,8 @@ import { patientName } from '../../utils/helpers';
 import './Billing.css';
 
 const BILLS_PER_PAGE = 10;
+const hasOutstandingDue = (report) =>
+  Math.max(0, Number(report.fee || 0) - Number(report.discount || 0) - Number(report.paid || 0)) > 0;
 
 export default function Billing({
   reports: propReports,
@@ -23,13 +25,7 @@ export default function Billing({
 
   const [selectedReportId, setSelectedReportId] = useState(() => {
     if (!reports.length) return '';
-    const pending = reports.find((r) => {
-      const f = Number(r.fee || 0);
-      const d = Number(r.discount || 0);
-      const p = Number(r.paid || 0);
-      return Math.max(0, f - d - p) > 0;
-    });
-    return pending ? pending.id : reports[0].id;
+    return reports.find(hasOutstandingDue)?.id || '';
   });
 
   const [patientFilter, setPatientFilter] = useState('');
@@ -38,8 +34,8 @@ export default function Billing({
   const [justCollectedId, setJustCollectedId] = useState(null);
 
   const activeReport =
-    reports.find((r) => r.id === selectedReportId) ||
-    (reports.length ? reports[0] : null);
+    reports.find((r) => r.id === selectedReportId && hasOutstandingDue(r)) ||
+    reports.find(hasOutstandingDue) || null;
   const activePatient = activeReport
     ? patients.find((p) => p.id === activeReport.patientId)
     : null;
@@ -166,26 +162,13 @@ export default function Billing({
     );
   };
 
-  const pendingReports = reports.filter((r) => {
-    const feeNum = Number(r.fee || 0);
-    const discNum = Number(r.discount || 0);
-    const paidNum = Number(r.paid || 0);
-    return Math.max(0, feeNum - discNum - paidNum) > 0;
-  });
-
-  const settledReports = reports.filter((r) => {
-    const feeNum = Number(r.fee || 0);
-    const discNum = Number(r.discount || 0);
-    const paidNum = Number(r.paid || 0);
-    return Math.max(0, feeNum - discNum - paidNum) === 0;
-  });
+  const pendingReports = reports.filter(hasOutstandingDue);
 
   const filteredPending = pendingReports.filter(filterMatch);
-  const filteredSettled = settledReports.filter(filterMatch);
 
   const patientsById = new Map(patients.map((patient) => [patient.id, patient]));
   const registerQuery = registerSearch.trim().toLowerCase();
-  const matchingBills = reports.filter((report) => {
+  const matchingBills = pendingReports.filter((report) => {
     const patient = patientsById.get(report.patientId) || report.patientSnapshot;
     return [report.number, patientName(patient), patient?.patientNumber || report.patientId, patient?.mobile]
       .some((field) => String(field ?? '').toLowerCase().includes(registerQuery));
@@ -210,11 +193,11 @@ export default function Billing({
               <span>Patient with pending due / bill</span>
               <select
                 className="billing-receipt-patient-select"
-                value={activeReport?.id || ''}
+                value={filteredPending.some((report) => report.id === activeReport?.id) ? activeReport.id : ''}
                 onChange={(event) => setSelectedReportId(event.target.value)}
               >
-                {!reports.length && (
-                  <option value="">No billing records found</option>
+                {!filteredPending.some((report) => report.id === activeReport?.id) && (
+                  <option value="">{pendingReports.length ? 'No matching pending bills' : 'No pending bills'}</option>
                 )}
                 {filteredPending.length > 0 && (
                   <optgroup label="⚠️ Outstanding Dues">
@@ -236,25 +219,6 @@ export default function Billing({
                           {pName} · {report.number} (Total: ₹{feeNum.toFixed(2)}
                           {paidNum > 0 ? `, Paid: ₹${paidNum.toFixed(2)}` : ''}{' '}
                           | Due: ₹{reportDue.toFixed(2)})
-                        </option>
-                      );
-                    })}
-                  </optgroup>
-                )}
-                {filteredSettled.length > 0 && (
-                  <optgroup label="✓ Settled / Fully Paid">
-                    {filteredSettled.map((report) => {
-                      const patient = patients.find(
-                        (p) => p.id === report.patientId
-                      );
-                      const pName = patient
-                        ? patientName(patient)
-                        : 'Patient unavailable';
-                      const feeNum = Number(report.fee || 0);
-                      return (
-                        <option key={report.id} value={report.id}>
-                          {pName} · {report.number} (₹{feeNum.toFixed(2)} ·
-                          Fully Paid)
                         </option>
                       );
                     })}
@@ -643,7 +607,7 @@ export default function Billing({
                   <td colSpan="8" className="empty">
                     {registerQuery
                       ? 'No bills match your search.'
-                      : 'No billing records yet. Book tests for a patient to create a bill.'}
+                      : 'No unpaid or unsettled bills.'}
                   </td>
                 </tr>
               )}
