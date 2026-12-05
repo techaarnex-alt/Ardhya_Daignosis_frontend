@@ -11,7 +11,7 @@ import {
   LuCircleAlert,
 } from 'react-icons/lu';
 import { patientName, date, sortTestsByCatalogueOrder } from '../../utils/helpers';
-import { getResultFlag } from '../../utils/referenceRange';
+import { getResultFlag, normalizeBinaryResult } from '../../utils/referenceRange';
 import { useApp } from '../../context/AppContext';
 
 export default function ResultForm({ report: originalReport, patient, onFinalise }) {
@@ -182,10 +182,15 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
   const observations = () => orderedRows.map((test) => {
       const key = test.reportItemId || test.name;
       const vals = valuesMap[key] || {};
+      const reference = normalizeBinaryResult(test.range);
+      const binaryLabels = ['reactive', 'non-reactive'].includes(reference) ? ['non-reactive', 'reactive'] : ['negative', 'positive'];
+      const isBinary = ['negative', 'positive', 'reactive', 'non-reactive'].includes(reference) && !test.formulaSnapshot;
+      const binaryOptions = (test.resultConfig?.options || []).filter((item) => item.isActive && binaryLabels.includes(normalizeBinaryResult(item.label)));
+      const usesBinaryIds = binaryOptions.length === 2 && Array.isArray(vals.optionIds);
       return {
         ...test,
         value: vals.value !== undefined ? vals.value : test.value || '',
-        optionIds: vals.optionIds,
+        optionIds: isBinary && !usesBinaryIds ? undefined : vals.optionIds,
         override: vals.override?.value && vals.override?.reason ? vals.override : undefined,
         remark: vals.remark !== undefined ? vals.remark : test.remark || '',
       };
@@ -340,6 +345,13 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
               const isDragging = dragIndex === index;
               const isOver = dragOverIndex === index;
               const calculated = preview[rowKey];
+              const reference = normalizeBinaryResult(test.range);
+              const binaryLabels = ['reactive', 'non-reactive'].includes(reference) ? ['Non-reactive', 'Reactive'] : ['Negative', 'Positive'];
+              const isNegativePositive = ['negative', 'positive', 'reactive', 'non-reactive'].includes(reference) && !test.formulaSnapshot;
+              const binaryOptions = (test.resultConfig?.options || []).filter((item) => item.isActive && binaryLabels.some((label) => normalizeBinaryResult(label) === normalizeBinaryResult(item.label)));
+              const binaryUsesIds = binaryOptions.length === 2 && Array.isArray(currentVals.optionIds);
+              const binaryValue = binaryUsesIds ? binaryOptions.find((item) => currentVals.optionIds.includes(item.id))?.label || '' : currentVals.value;
+              const binaryAbnormal = isNegativePositive && binaryLabels.some((label) => normalizeBinaryResult(label) === normalizeBinaryResult(binaryValue)) && normalizeBinaryResult(binaryValue) !== reference;
               const flag = test.formulaSnapshot ? calculated?.resultFlag
                 : Array.isArray(currentVals.optionIds) ? (test.resultConfig?.options.some((item) =>
                   currentVals.optionIds.includes(item.id) && item.interpretation === 'abnormal') ? 'A' : '')
@@ -393,8 +405,8 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                       </small>
                     )}
                   </td>
-                  <td><FormulaTooltip snapshot={test.formulaSnapshot || formulaPreviews[rowKey]} calculation={calculated?.calculation} canEdit={['administrator', 'pathologist'].includes(currentUser?.role)} />
-                      {flag && (
+                  <td>{!isNegativePositive && <FormulaTooltip snapshot={test.formulaSnapshot || formulaPreviews[rowKey]} calculation={calculated?.calculation} canEdit={['administrator', 'pathologist'].includes(currentUser?.role)} />}
+                      {!isNegativePositive && flag && flag !== 'A' && (
                         <strong
                           className="result-range-flag"
                           title={flag === 'L' ? 'Low' : flag === 'H' ? 'High' : 'Abnormal'}
@@ -405,7 +417,16 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                   </td>
                   <td>
                     <div className="result-observed-field">
-                      {test.resultConfig || test.formulaSnapshot ? (
+                      {isNegativePositive ? (
+                        <select aria-label={test.name + ' result'} required={!test.optional}
+                          value={binaryUsesIds ? currentVals.optionIds[0] || '' : (binaryLabels.find((option) => normalizeBinaryResult(option) === normalizeBinaryResult(currentVals.value)) || '')}
+                          style={{ fontWeight: binaryAbnormal ? 700 : 400 }}
+                          onChange={(event) => updateFieldValue(rowKey, binaryUsesIds ? 'optionIds' : 'value', binaryUsesIds ? (event.target.value ? [event.target.value] : []) : event.target.value)}>
+                          <option value="">Select result</option>
+                          {binaryUsesIds ? binaryOptions.map((item) => <option key={item.id} value={item.id}>{item.label}</option>) :
+                            binaryLabels.map((option) => <option key={option} value={option}>{option}</option>)}
+                        </select>
+                      ) : test.resultConfig || test.formulaSnapshot ? (
                         <DynamicResultInput test={test} value={test.formulaSnapshot ? calculated?.value : currentVals.value}
                           optionIds={currentVals.optionIds} onValue={(value) => updateFieldValue(rowKey, 'value', value)}
                           onOptions={(ids) => updateFieldValue(rowKey, 'optionIds', ids)} />

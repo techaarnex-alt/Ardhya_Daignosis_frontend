@@ -339,6 +339,7 @@
 }
 
 .dropdown-items-scroll {
+  position: relative;
   max-height: 250px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -361,7 +362,8 @@
   border-bottom: none;
 }
 
-.dropdown-test-item:hover {
+.dropdown-test-item:hover,
+.dropdown-test-item.is-keyboard-active {
   background-color: #1e803b;
   color: #ffffff;
 }
@@ -372,7 +374,8 @@
   font-weight: 700;
 }
 
-.dropdown-test-item.is-selected:hover {
+.dropdown-test-item.is-selected:hover,
+.dropdown-test-item.is-selected.is-keyboard-active {
   background-color: #1c823a;
   color: #ffffff;
 }

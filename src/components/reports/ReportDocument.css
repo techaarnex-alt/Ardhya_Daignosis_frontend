@@ -292,6 +292,18 @@
   grid-column: 2;
 }
 
+/* The column header has no flag, so it should not reserve the flag's grid space. */
+.ar-report-table th .report-observed {
+  display: block;
+  text-align: center;
+}
+
+.ar-report-table th .report-observed-value {
+  display: inline;
+  white-space: nowrap;
+  letter-spacing: 0.03em;
+}
+
 /* abnormal rows: whole row bold */
 .ar-report-table tr.out-of-range td {
   font-weight: 700;

@@ -44,7 +44,6 @@ export default function InvoiceDocument({
       .replace(/\D/g, '')
       .padStart(4, '0')}`;
   const labPhones = Array.isArray(labProfile?.phones) ? labProfile.phones.join(', ') : '';
-  const labEmail = labProfile?.email || '';
   const labAddress = labProfile?.address || '';
   const labDisplayName = labProfile?.name || '';
   const labName = String(labDisplayName).toUpperCase();
@@ -83,11 +82,7 @@ export default function InvoiceDocument({
               <div>
                 <h2>{labName}</h2>
                 {labAddress && <p>{labAddress}</p>}
-                {(labPhones || labEmail) && (
-                  <p>
-                    {[labPhones ? `☎ ${labPhones}` : '', labEmail].filter(Boolean).join('  |  ')}
-                  </p>
-                )}
+                {labPhones && <p>☎ {labPhones}</p>}
               </div>
               <div className="invoice-title">
                 <b>TAX INVOICE</b>

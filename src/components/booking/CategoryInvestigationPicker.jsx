@@ -22,9 +22,11 @@ export default function CategoryInvestigationPicker({
   const [isFocused, setIsFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTests, setSelectedTests] = useState([]);
+  const [activeIndex, setActiveIndex] = useState(-1);
 
   const containerRef = useRef(null);
   const inputRef = useRef(null);
+  const dropdownItemsRef = useRef(null);
 
   // Ensure 'All' category is selected once groups are loaded
   useEffect(() => {
@@ -268,6 +270,20 @@ export default function CategoryInvestigationPicker({
       (t.category && t.category.toLowerCase().includes(q))
     );
   }, [activeGroupTests, searchQuery]);
+
+  useEffect(() => {
+    setActiveIndex(-1);
+  }, [searchQuery, activeCategory]);
+
+  useEffect(() => {
+    const container = dropdownItemsRef.current;
+    const item = container?.querySelector('[data-keyboard-active="true"]');
+    if (!container || !item) return;
+    if (item.offsetTop < container.scrollTop) container.scrollTop = item.offsetTop;
+    else if (item.offsetTop + item.offsetHeight > container.scrollTop + container.clientHeight) {
+      container.scrollTop = item.offsetTop + item.offsetHeight - container.clientHeight;
+    }
+  }, [activeIndex, isFocused]);
 
   // Click on category button: selects the group, does NOT open dropdown yet
   const handleCategoryClick = (groupName) => {
@@ -519,6 +535,25 @@ export default function CategoryInvestigationPicker({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onFocus={() => setIsFocused(true)}
+            role="combobox"
+            aria-expanded={Boolean(isFocused && activeCategory)}
+            aria-controls="investigation-options"
+            aria-activedescendant={isFocused && activeIndex >= 0 ? `investigation-option-${activeIndex}` : undefined}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                setIsFocused(true);
+                setActiveIndex((current) => filteredTests.length ?
+                  (event.key === 'ArrowDown' ? Math.min(current + 1, filteredTests.length - 1) : current <= 0 ? 0 : current - 1) : -1);
+              } else if (event.key === 'Enter' && isFocused && filteredTests[activeIndex]) {
+                event.preventDefault();
+                handleToggleTest(filteredTests[activeIndex]);
+              } else if (event.key === 'Escape' && isFocused) {
+                event.preventDefault();
+                setIsFocused(false);
+                setActiveIndex(-1);
+              }
+            }}
           />
         </div>
 
@@ -562,9 +597,9 @@ export default function CategoryInvestigationPicker({
               </div>
             </div>
 
-            <div className="dropdown-items-scroll">
+            <div className="dropdown-items-scroll" ref={dropdownItemsRef} id="investigation-options" role="listbox" aria-multiselectable="true">
               {filteredTests.length > 0 ? (
-                filteredTests.map((test) => {
+                filteredTests.map((test, index) => {
                   const isSelected = selectedTests.some(
                     (t) => t.name.toLowerCase() === test.name.toLowerCase()
                   );
@@ -572,7 +607,11 @@ export default function CategoryInvestigationPicker({
                   return (
                     <div
                       key={`${test.category || ''}-${test.id || test.name}`}
-                      className={`dropdown-test-item ${isSelected ? 'is-selected' : ''}`}
+                      id={`investigation-option-${index}`}
+                      role="option"
+                      aria-selected={isSelected}
+                      data-keyboard-active={index === activeIndex}
+                      className={`dropdown-test-item ${isSelected ? 'is-selected' : ''} ${index === activeIndex ? 'is-keyboard-active' : ''}`}
                       onMouseDown={(e) => {
                         e.preventDefault(); // prevent input blur before selection
                         handleToggleTest(test);

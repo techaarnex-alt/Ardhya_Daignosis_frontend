@@ -7,7 +7,6 @@ export default function InvoiceHeader({
   labName,
   labAddress,
   labPhones,
-  labEmail,
   invoiceNo,
   createdOn,
   patientName,
@@ -46,9 +45,9 @@ export default function InvoiceHeader({
                 {labAddress}
               </p>
             )}
-            {(labPhones || labEmail) && (
+            {labPhones && (
               <p className="text-[10px] text-gray-500 font-medium">
-                {[labPhones, labEmail].filter(Boolean).join(' · ')}
+                {labPhones}
               </p>
             )}
           </div>

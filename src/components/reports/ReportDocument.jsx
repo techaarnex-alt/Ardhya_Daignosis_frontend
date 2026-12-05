@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { patientName, dateFromRecord } from '../../utils/helpers';
 import { planReportPages, splitReportPage } from '../../utils/reportPagination';
-import { getResultFlag } from '../../utils/referenceRange';
+import { getResultFlag, normalizeBinaryResult } from '../../utils/referenceRange';
 import { DoctorSignature, LetterheadLogo } from '../common/Icons';
 import './ReportDocument.css';
 
@@ -194,8 +194,13 @@ export default function ReportDocument({
                     </td>
                   </tr>
                   {chunk.rows.map(({ row: test, key, continuation }) => {
-                    const flag = continuation ? '' : (test.resultFlag ?? getResultFlag(test.value, test.range, test.alertable, patient.gender));
                     const observed = test.resultDisplay ?? test.value;
+                    const reference = normalizeBinaryResult(test.range);
+                    const result = normalizeBinaryResult(observed);
+                    const isNegativePositive = [['negative', 'positive'], ['non-reactive', 'reactive']].some((pair) => pair.includes(reference) && pair.includes(result));
+                    const resultFlag = continuation || isNegativePositive ? '' : (test.resultFlag ?? getResultFlag(test.value, test.range, test.alertable, patient.gender));
+                    const flag = resultFlag === 'A' ? '' : resultFlag;
+                    const abnormal = !continuation && (isNegativePositive ? result !== reference : resultFlag === 'A');
                     const narrative = test.testType === 'document' || test.inputType === 'multiline' ||
                       test.resultConfig?.control === 'document' || String(observed ?? '').length > 200;
                     return (
@@ -203,7 +208,7 @@ export default function ReportDocument({
                         <tr
                           data-result-row=""
                           data-report-item-id={continuation ? undefined : test.reportItemId}
-                          className={flag ? 'out-of-range' : ''}
+                          className={flag || abnormal ? 'out-of-range' : ''}
                         >
                           <td>
                             <b className="test-name report-test-name">

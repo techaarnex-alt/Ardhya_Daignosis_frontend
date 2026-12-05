@@ -848,7 +848,7 @@ export function AppProvider({ children }) {
     const customReportedOn = String(values.get('reportedOn') || date()).trim() || date();
     const tests = report.tests.map((test) => ({
       ...test,
-      value: String(values.get(test.name) || '').trim(),
+      value: String(test.value ?? '').trim(),
       unit: String(values.get(`${test.name}-unit`) || test.unit || '').trim(),
       range: String(values.get(`${test.name}-range`) || test.range || '').trim(),
       remark: String(values.get(`${test.name}-remark`) || '').trim(),

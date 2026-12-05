@@ -7,6 +7,8 @@ const numberFrom = (value) => {
   return numeric.test(text) ? Number(text.replace(/,/g, '')) : null;
 };
 
+const normalizeBinaryResult = (value) => String(value ?? '').trim().toLowerCase().replace(/^non[ -]?reactive$/, 'non-reactive');
+
 const qualitativeOptions = (range, inputType) => {
   const text = String(range ?? '').trim().toLowerCase();
   if (/^(?:non[- ]reactive|reactive)(?:\s*\/\s*(?:non[- ]reactive|reactive))?$/.test(text)) {
@@ -57,4 +59,4 @@ const getResultFlag = (value, range, alertable = true, gender) => {
   return observed < boundary ? 'L' : '';
 };
 
-export { getResultFlag, qualitativeOptions };
+export { getResultFlag, qualitativeOptions, normalizeBinaryResult };
