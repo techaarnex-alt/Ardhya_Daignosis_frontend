@@ -42,7 +42,8 @@
 }
 
 .login-doctor-tag .doc-icon {
-  font-size: 18px;
+  flex-shrink: 0;
+  font-size: 22px;
   line-height: 1;
 }
 
@@ -96,7 +97,9 @@
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 10px;
-  margin-bottom: 18px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
   max-width: 540px;
 }
 
@@ -114,10 +117,10 @@
 }
 
 .service-chip .chip-bullet {
-  color: #f68a0a;
-  font-size: 20px;
-  line-height: 1;
-  font-weight: 900;
+  flex: 0 0 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f68a0a;
 }
 
 .service-chip b {

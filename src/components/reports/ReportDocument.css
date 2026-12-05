@@ -127,7 +127,6 @@
   margin-top: 1px;
 }
 
-.ar-letterhead-mail { color: #a24143; }
 
 /* ---------- Report banner ---------- */
 .ar-report-banner {
@@ -154,31 +153,35 @@
 /* ---------- Patient box ---------- */
 .ar-patient-box {
   display: grid;
-  grid-template-columns: 1.2fr 0.95fr;
-  gap: 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 14px;
   margin-top: 10px;
-  padding: 9px 11px;
-  border: 1px solid #708a84;
-  border-radius: 4px;
-  background: rgba(249, 252, 251, 0.82);
+  padding: 10px 14px;
+  border: 1px solid #aabfe9;
+  border-radius: 8px;
+  background: #fff;
+  color: #141414;
   font-family: Arial, sans-serif;
-  font-size: 14px; /* patient info: Arial bold 10px */
-  font-weight: 700;
-  line-height: 1.7;
+  font-size: 14px;
+  line-height: 1.85;
 }
 
 .ar-patient-box p {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .ar-patient-box strong {
   display: inline-block;
-  min-width: 34mm;
-  color: #274a31;
+  width: 38mm;
+  font-family: "Times New Roman", serif;
   font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.045em;
+  font-weight: 400;
   text-transform: uppercase;
+}
+
+.ar-patient-name {
+  font-family: "Times New Roman", serif;
 }
 
 .ar-continuation-title {

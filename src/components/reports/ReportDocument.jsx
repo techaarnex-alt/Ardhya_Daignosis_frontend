@@ -1,9 +1,30 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { patientName, date } from '../../utils/helpers';
+import { patientName, dateFromRecord } from '../../utils/helpers';
 import { planReportPages, splitReportPage } from '../../utils/reportPagination';
 import { getResultFlag } from '../../utils/referenceRange';
 import { DoctorSignature, LetterheadLogo } from '../common/Icons';
 import './ReportDocument.css';
+
+const reportDateFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+const reportTimeFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+function formatReportedOn(reportedOn, finalisedAt) {
+  const finalised = dateFromRecord(finalisedAt);
+  const savedDate = reportedOn?.trim().replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, '$1-$2-$3');
+  const displayDate = savedDate || (finalised && reportDateFormat.format(finalised).replaceAll('/', '-'));
+  if (!displayDate) return '—';
+  return finalised ? `${displayDate}, ${reportTimeFormat.format(finalised)}` : displayDate;
+}
 
 export default function ReportDocument({
   report,
@@ -67,7 +88,6 @@ export default function ReportDocument({
 
   const labPhones = import.meta.env.VITE_REPORT_HEADER_PHONES?.trim() ||
     (Array.isArray(labProfile?.phones) ? labProfile.phones.join(', ') : '');
-  const labEmail = labProfile?.email || '';
   const labAddress = import.meta.env.VITE_REPORT_HEADER_ADDRESS?.trim() || labProfile?.address || '';
   const labRegNo = String(labProfile?.certificateNumber || labProfile?.medicalCertificate || '').trim();
   const labNameWords = String(labProfile?.name || 'Diagnostic Laboratory').trim().toUpperCase().split(/\s+/);
@@ -82,19 +102,9 @@ export default function ReportDocument({
   const addressLine1 = addressParts.slice(0, Math.max(1, addressParts.length - 1)).join(', ');
   const addressLine2 = addressParts.length > 1 ? addressParts.at(-1) : '';
 
-  const ageUnitShort = {
-    years: 'Yrs',
-    year: 'Yrs',
-    months: 'Mths',
-    month: 'Mths',
-    days: 'Days',
-    day: 'Days',
-  };
-  const ageLabel = `${patient.age ?? '—'} ${
-    ageUnitShort[String(patient.ageUnit || 'Years').toLowerCase()] ||
-    patient.ageUnit ||
-    'Yrs'
-  }`;
+  const ageLabel = patient.age == null || patient.age === ''
+    ? '—'
+    : `${patient.age} ${patient.ageUnit || 'Years'}`;
 
   return (
     <div
@@ -127,38 +137,40 @@ export default function ReportDocument({
                   {addressLine1 && <div><span aria-hidden="true">&#x2316; </span>{addressLine1}</div>}
                   {addressLine2 && <div>{addressLine2}</div>}
                   {labPhones && <div><span>Phone: </span>{labPhones}</div>}
-                  {labEmail && <div><span className="ar-letterhead-mail" aria-hidden="true">&#x2709; </span>{labEmail}</div>}
+                  <div>aradhyadiagnosis.com</div>
                 </address>
               </header>
               <section className="ar-patient-box">
                 <div>
                   <p>
-                    <strong>Patient ID</strong>: {patient.id || '—'}
+                    <strong>Patient ID</strong>: {patient.patientNumber || patient.id || '—'}
                   </p>
                   <p>
                     <strong>Patient Name</strong>:{' '}
-                    {patientName(patient) || '—'}
+                    <b className="ar-patient-name">{patientName(patient) || '—'}</b>
                   </p>
                   <p>
-                    <strong>Referred By</strong>:{' '}
-                    {patient.reference || 'Self'}
+                    <strong>Mobile No</strong>: {patient.mobile || '—'}
                   </p>
                   <p>
-                    <strong>Collected By</strong>: Self
+                    <strong>Age / Gender</strong>: {ageLabel} / {String(patient.gender || '—').toUpperCase()}
+                  </p>
+                  <p>
+                    <strong>Referred By</strong>: {report.doctorSnapshot?.name || patient.reference || 'Self'}
                   </p>
                 </div>
                 <div>
                   <p>
-                    <strong>Date of Collection</strong>:{' '}
-                    {report.collectedOn || report.createdOn || date()}
+                    <strong>Report No.</strong>: {report.number || '—'}
                   </p>
                   <p>
-                    <strong>Age / Gender</strong>: {ageLabel} &nbsp; /
-                    &nbsp;{String(patient.gender || '—').toUpperCase()}
+                    <strong>Reported On</strong>: {formatReportedOn(report.reportedOn, report.finalisedAt)}
                   </p>
                   <p>
-                    <strong>Date of Printed</strong>:{' '}
-                    {report.reportedOn || date()}
+                    <strong>Sample Type</strong>: {report.sampleType || patient.sampleType || '—'}
+                  </p>
+                  <p>
+                    <strong>Address</strong>: {patient.address || '—'}
                   </p>
                 </div>
               </section>

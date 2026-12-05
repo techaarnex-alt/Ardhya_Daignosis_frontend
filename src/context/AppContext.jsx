@@ -882,8 +882,8 @@ export function AppProvider({ children }) {
       ...report,
       status: 'Final',
       version: finalized?.version,
-      reportedOn: customReportedOn,
-      finalisedAt: finalized?.finalisedAt || new Date().toISOString(),
+      reportedOn: finalized?.reportedOn || customReportedOn,
+      finalisedAt: finalized?.finalisedAt || null,
       bookedServices: finalized?.bookedServices ?? report.bookedServices,
       tests: finalized?.items ? normalizeReportItems(finalized.items, tests) : tests,
     };
