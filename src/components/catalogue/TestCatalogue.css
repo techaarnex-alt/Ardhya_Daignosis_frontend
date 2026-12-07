@@ -370,8 +370,12 @@ button.category-nav-tab:hover:not(.active) .category-nav-badge {
 }
 
 .col-actions {
-  width: 160px;
+  width: 190px;
   text-align: center;
+}
+
+.catalogue-table .col-status {
+  width: 75px;
 }
 
 /* Form inputs & textareas inside catalogue rows */
