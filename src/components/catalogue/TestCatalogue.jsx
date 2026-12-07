@@ -246,9 +246,6 @@ export default function TestCatalogue() {
       <header className="page-head catalogue-page-head">
         <div>
           <span className="eyebrow">TEST CATALOGUE</span>
-          <p className="page-head-subtext">
-            LabSmart-style nested test catalogue management with 3-level ordering, parameters &amp; rates.
-          </p>
         </div>
         <div className="catalogue-page-head-actions">
           <button type="button" className="secondary" onClick={() => setShowFormulas((current) => !current)}>
