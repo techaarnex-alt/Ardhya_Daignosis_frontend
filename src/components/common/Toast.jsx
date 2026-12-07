@@ -1,10 +1,16 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../../context/AppContext';
 import './Toast.css';
 
 export default function Toast() {
   const { notice, setNotice } = useApp();
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(''), 10000);
+    return () => window.clearTimeout(timer);
+  }, [notice, setNotice]);
 
   if (!notice) return null;
 

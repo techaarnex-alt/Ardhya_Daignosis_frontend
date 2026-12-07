@@ -111,9 +111,6 @@ export default function TestView({
       {/* View Header */}
       <div className="catalogue-view-header">
         <div className="view-header-left">
-          <button type="button" className="cat-btn-back" onClick={onBack} title="Back to test list">
-            <LuArrowLeft /> Back to {category || 'Catalogue'}
-          </button>
           <div className="view-title-group">
             <h1>{test.name}</h1>
             <div className="view-header-badges">
@@ -128,6 +125,9 @@ export default function TestView({
         </div>
 
         <div className="view-header-actions">
+          <button type="button" className="cat-btn-back" onClick={onBack} title="Back to test list">
+            <LuArrowLeft /> Back to {category || 'Catalogue'}
+          </button>
           <button
             type="button"
             className="cat-btn-primary"

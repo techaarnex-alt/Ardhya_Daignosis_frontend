@@ -44,6 +44,12 @@ button.secondary {
   border: 1px solid #bde5c9;
 }
 
+/* Keep secondary-action labels readable when their background changes on hover. */
+button.secondary:hover {
+  background: #f0f8f2;
+  color: #1c823a;
+}
+
 button:disabled,
 button[disabled] {
   opacity: .45;

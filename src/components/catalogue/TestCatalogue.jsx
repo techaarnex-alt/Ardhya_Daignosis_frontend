@@ -58,6 +58,12 @@ export default function TestCatalogue() {
   const [route, setRoute] = useState(parseCataloguePath);
   const [notice, setNotice] = useState('');
 
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(''), 10000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
   // Categories & Dynamic Counts
   const [categoriesData, setCategoriesData] = useState({ categories: [], totals: {} });
   const [categoriesLoading, setCategoriesLoading] = useState(true);
@@ -177,7 +183,6 @@ export default function TestCatalogue() {
       const orderedIds = nextTests.map((t) => t.id || t._id);
       await api.reorderCategoryTests(route.category, orderedIds);
       setNotice('Test order updated successfully.');
-      setTimeout(() => setNotice(''), 3000);
     } catch (err) {
       setNotice(err.message || 'Failed to update test order.');
       fetchTests();
@@ -189,7 +194,6 @@ export default function TestCatalogue() {
     await api.reorderCatalogueCategories(orderedCategoryNames);
     await fetchCategories();
     setNotice('Category order updated successfully.');
-    setTimeout(() => setNotice(''), 3000);
   };
 
   // Delete test
@@ -202,7 +206,6 @@ export default function TestCatalogue() {
     try {
       await api.deleteCatalogueTest(test.id || test._id);
       setNotice(`"${testName}" has been removed from catalogue.`);
-      setTimeout(() => setNotice(''), 3000);
       fetchCategories();
       fetchTests();
     } catch (err) {
@@ -348,7 +351,6 @@ export default function TestCatalogue() {
             onSaveSuccess={(savedTest, action) => {
               fetchCategories();
               setNotice(`Test "${savedTest.name}" has been ${action} successfully.`);
-              setTimeout(() => setNotice(''), 3000);
               navigateTo(
                 `/test-catalogue/${encodeURIComponent(savedTest.category || route.category)}/${encodeURIComponent(savedTest.id || savedTest._id)}`
               );

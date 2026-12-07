@@ -6,7 +6,7 @@ export default function FormulaTooltip({ snapshot, calculation, canEdit }) {
   const pending = snapshot.pendingAssignment;
   const title = formula ? formula.name + ' = ' + formula.expression : 'Formula unavailable';
   return <details className="group relative inline-block align-middle">
-    <summary className="cursor-pointer list-none px-1 font-bold text-orange-700" aria-label="Formula details" title={pending ? title + " (pending approved assignment)" : title}>[f]
+    <summary className="cursor-pointer list-none px-1 font-bold text-orange-700" aria-label="Formula details">[f]
       <span role="tooltip" className="pointer-events-none absolute z-20 hidden w-60 rounded bg-slate-900 p-2 text-xs text-white group-hover:block group-focus-within:block group-open:!hidden">
         {title}{pending && <span className="block">Pending approved assignment</span>}
       </span>
