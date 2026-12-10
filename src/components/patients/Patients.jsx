@@ -31,8 +31,10 @@ const patientRegistrationSchema = yup.object().shape({
   mobile: yup
     .string()
     .trim()
-    .required('Mobile number is required')
-    .matches(/^[0-9]{10}$/, 'Mobile number must be exactly 10 digits'),
+    .matches(/^[0-9]{10}$/, {
+      message: 'Mobile number must be exactly 10 digits',
+      excludeEmptyString: true,
+    }),
   doctorId: yup.string().nullable(),
   sampleType: yup.string().default('Blood'),
   collectedOn: yup.string().default(''),
@@ -317,7 +319,7 @@ export default function Patients() {
           {/* Mobile number - FIRST FIELD */}
           <label className="mobile-field-label">
             <span className="field-label">
-              Mobile number <span className="required-star" style={{ fontWeight: 'bold' }}>*</span>
+              Mobile number
             </span>
             <div
               className={`mobile-input-wrapper ${errors.mobile ? 'input-error' : ''} ${isMobileFocused ? 'is-focused' : ''

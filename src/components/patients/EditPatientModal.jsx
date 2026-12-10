@@ -262,7 +262,7 @@ export default function EditPatientModal({ patient, isOpen, onClose }) {
             {/* Mobile */}
             <label>
               <span className="field-label">
-                Mobile <span className="required-star" style={{ fontWeight: 'bold', marginLeft: '3px' }}>*</span>
+                Mobile
               </span>
               <input
                 type="tel"
@@ -270,7 +270,6 @@ export default function EditPatientModal({ patient, isOpen, onClose }) {
                 value={formData.mobile}
                 onChange={handleChange}
                 placeholder="10-digit mobile number"
-                required
               />
             </label>
 
