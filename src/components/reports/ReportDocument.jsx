@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { patientName, dateFromRecord } from '../../utils/helpers';
 import { planReportPages, splitReportPage } from '../../utils/reportPagination';
-import { getResultFlag, normalizeBinaryResult } from '../../utils/referenceRange';
+import { getReferenceRangeSelection, getResultFlag, normalizeBinaryResult } from '../../utils/referenceRange';
 import { DoctorSignature, LetterheadLogo } from '../common/Icons';
 import './ReportDocument.css';
 
@@ -194,11 +194,19 @@ export default function ReportDocument({
                     </td>
                   </tr>
                   {chunk.rows.map(({ row: test, key, continuation }) => {
+                    // New draft reports save the resolved range snapshot. Final
+                    // reports are therefore rendered from that snapshot rather
+                    // than being recalculated from a patient's later edits.
+                    const selection = test.rangeSelectionStatus === 'review-required'
+                      ? { range: '', displayRange: 'Review required' }
+                      : report.status === 'Final'
+                        ? { range: test.range || '', displayRange: test.range || '' }
+                        : getReferenceRangeSelection(test.range, patient.gender);
                     const observed = test.resultDisplay ?? test.value;
-                    const reference = normalizeBinaryResult(test.range);
+                    const reference = normalizeBinaryResult(selection.range);
                     const result = normalizeBinaryResult(observed);
                     const isNegativePositive = [['negative', 'positive'], ['non-reactive', 'reactive']].some((pair) => pair.includes(reference) && pair.includes(result));
-                    const resultFlag = continuation || isNegativePositive ? '' : (test.resultFlag ?? getResultFlag(test.value, test.range, test.alertable, patient.gender));
+                    const resultFlag = continuation || isNegativePositive ? '' : (test.resultFlag || getResultFlag(test.value, selection.range, test.alertable));
                     const flag = resultFlag === 'A' ? '' : resultFlag;
                     const abnormal = !continuation && (isNegativePositive ? result !== reference : resultFlag === 'A');
                     const narrative = test.testType === 'document' || test.inputType === 'multiline' ||
@@ -222,7 +230,7 @@ export default function ReportDocument({
                             </span>
                           </td>
                           <td>{continuation ? '' : test.unit}</td>
-                          <td>{continuation ? '' : test.range}</td>
+                          <td>{continuation ? '' : selection.displayRange}</td>
                         </tr>
                         {((narrative && observed) || test.remark) && (
                           <tr className="report-narrative-row">

@@ -11,7 +11,8 @@ import {
   LuCircleAlert,
 } from 'react-icons/lu';
 import { patientName, date, sortTestsByCatalogueOrder } from '../../utils/helpers';
-import { getResultFlag, normalizeBinaryResult } from '../../utils/referenceRange';
+import { getReferenceRangeSelection, getResultFlag, normalizeBinaryResult } from '../../utils/referenceRange';
+import { reportItemPayload } from '../../utils/reportRows';
 import { useApp } from '../../context/AppContext';
 
 export default function ResultForm({ report: originalReport, patient, onFinalise }) {
@@ -187,8 +188,14 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
       const isBinary = ['negative', 'positive', 'reactive', 'non-reactive'].includes(reference) && !test.formulaSnapshot;
       const binaryOptions = (test.resultConfig?.options || []).filter((item) => item.isActive && binaryLabels.includes(normalizeBinaryResult(item.label)));
       const usesBinaryIds = binaryOptions.length === 2 && Array.isArray(vals.optionIds);
+      const selection = getReferenceRangeSelection(test.range, patient?.gender);
       return {
         ...test,
+        // Preserve the configured source only when it cannot safely be chosen.
+        // The review marker lets the report show that condition without changing
+        // already-finalized historical rows.
+        range: selection.range || test.range,
+        rangeSelectionStatus: selection.reviewRequired ? 'review-required' : '',
         value: vals.value !== undefined ? vals.value : test.value || '',
         optionIds: isBinary && !usesBinaryIds ? undefined : vals.optionIds,
         override: vals.override?.value && vals.override?.reason ? vals.override : undefined,
@@ -227,11 +234,11 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
     setSavingDraft(true);
     setDraftMessage('');
     try {
-      const updated = await api.saveResults(report.backendId || report.id, observations().map((row) => ({
-        reportItemId: row.reportItemId, remark: row.remark,
-        ...(row.formulaSnapshot ? (row.override ? { override: row.override } : {})
-          : row.optionIds ? { optionIds: row.optionIds } : { value: row.value }),
-      })), draftVersion);
+      const updated = await api.saveResults(
+        report.backendId || report.id,
+        observations().map(reportItemPayload),
+        draftVersion
+      );
       setDraftVersion(updated.version);
       setDraftMessage('Draft results saved.');
     } catch (error) { setDraftMessage(error.message); }
@@ -352,10 +359,12 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
               const binaryUsesIds = binaryOptions.length === 2 && Array.isArray(currentVals.optionIds);
               const binaryValue = binaryUsesIds ? binaryOptions.find((item) => currentVals.optionIds.includes(item.id))?.label || '' : currentVals.value;
               const binaryAbnormal = isNegativePositive && binaryLabels.some((label) => normalizeBinaryResult(label) === normalizeBinaryResult(binaryValue)) && normalizeBinaryResult(binaryValue) !== reference;
-              const flag = test.formulaSnapshot ? calculated?.resultFlag
+              const rangeSelection = getReferenceRangeSelection(test.range, patient?.gender);
+              const displayedRange = rangeSelection.displayRange;
+              const flag = test.formulaSnapshot ? (calculated?.resultFlag || getResultFlag(calculated?.value, rangeSelection.range, test.alertable))
                 : Array.isArray(currentVals.optionIds) ? (test.resultConfig?.options.some((item) =>
                   currentVals.optionIds.includes(item.id) && item.interpretation === 'abnormal') ? 'A' : '')
-                  : getResultFlag(currentVals.value, test.range, test.alertable, patient?.gender);
+                  : getResultFlag(currentVals.value, rangeSelection.range, test.alertable);
               const options = test.legacyResultOptions || [];
 
               return (
@@ -490,10 +499,10 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                   <td>
                     <input
                       name={`${test.name}-range`}
-                      defaultValue={test.range}
+                      value={displayedRange}
                       placeholder="Reference range"
                       disabled
-                      title="Reference range is configured in test catalogue"
+                      title={rangeSelection.reviewRequired ? 'The patient sex or matching configured range requires review' : 'Reference range is configured in test catalogue'}
                     />
                   </td>
                   <td>

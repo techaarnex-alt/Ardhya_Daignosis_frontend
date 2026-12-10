@@ -7,7 +7,7 @@ import React, {
 } from 'react';
 import { api } from '../api';
 import { EMPTY_LAB_PROFILE } from '../constants';
-import { normalizeReportItems } from '../utils/reportRows';
+import { normalizeReportItems, reportItemPayload } from '../utils/reportRows';
 import { createReportPdf, waitForReportPages } from '../utils/reportPdf';
 import { useReportReadyNotifications } from './useReportReadyNotifications';
 import {
@@ -861,12 +861,7 @@ export function AppProvider({ children }) {
     const targetId = report.backendId || report.id;
     let finalized;
     try {
-      const resultsPayload = tests.map((t) => ({
-        reportItemId: t.reportItemId,
-        testName: t.name,
-        ...(t.formulaSnapshot ? (t.override ? { override: t.override } : {}) : t.optionIds ? { optionIds: t.optionIds } : { value: t.value }),
-        remark: t.remark,
-      }));
+      const resultsPayload = tests.map(reportItemPayload);
       finalized = await api.finalizeReport(targetId, {
         expectedVersion: report.version,
         items: resultsPayload,

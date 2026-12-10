@@ -83,7 +83,7 @@ export const patientName = (patient) => {
 
 const maleTitles = new Set(['mr.', 'shri.', 'master', 'mohd.', 'son of', 'md.']);
 const femaleTitles = new Set([
-  'mrs.', 'smt.', 'kumari', 'miss.', 'wife of', 'mother of',
+  'mrs.', 'smt.', 'kumari', 'miss', 'miss.', 'wife of', 'mother of',
   'daughter of', 'ms.', 'miss./mrs.', 'selvi',
 ]);
 

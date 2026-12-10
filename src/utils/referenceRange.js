@@ -21,9 +21,47 @@ const qualitativeOptions = (range, inputType) => {
   return [];
 };
 
+const sexFrom = (value) => {
+  const sex = String(value ?? '').trim().toLowerCase();
+  return sex === 'male' || sex === 'm' ? 'male' : sex === 'female' || sex === 'f' ? 'female' : '';
+};
+
+/**
+ * Selects an already-configured sex-specific segment from a catalogue range.
+ * Ranges without an explicit Male/Female (or M/F) label are deliberately left
+ * intact, so common ranges continue to work exactly as configured.
+ */
+const getReferenceRangeSelection = (range, gender) => {
+  const source = String(range ?? '').trim();
+  // Full labels may omit punctuation ("Male 13–17"); abbreviated M/F
+  // labels require a delimiter so unrelated notation such as "F / PP" is
+  // never mistaken for a sex-specific range.
+  const matches = [...source.matchAll(/\b(male|female)\b\s*(?::|=|-)?\s*|\b(m|f)\b\s*(?::|=|-)\s*/gi)];
+  if (!matches.length) {
+    return { range: source, displayRange: source, reviewRequired: false, sexSpecific: false };
+  }
+
+  const sections = new Map();
+  matches.forEach((match, index) => {
+    const label = sexFrom(match[1] || match[2]);
+    const end = index + 1 < matches.length ? matches[index + 1].index : source.length;
+    const value = source.slice(match.index + match[0].length, end)
+      .replace(/[;·\\/]+\s*$/, '')
+      .trim();
+    if (label && value) sections.set(label, value);
+  });
+
+  const sex = sexFrom(gender);
+  const selected = sex && sections.get(sex);
+  if (selected) {
+    return { range: selected, displayRange: selected, reviewRequired: false, sexSpecific: true };
+  }
+  return { range: '', displayRange: 'Review required', reviewRequired: true, sexSpecific: true };
+};
+
 const getResultFlag = (value, range, alertable = true, gender) => {
   if (alertable === false) return '';
-  let reference = String(range ?? '').trim().replace(/\u2212/g, '-');
+  let reference = getReferenceRangeSelection(range, gender).range.replace(/\u2212/g, '-');
   const qualitative = qualitativeOptions(reference);
   if (qualitative.length) {
     const normalize = (text) => String(text ?? '').trim().toLowerCase().replace(/non[ -]reactive/g, 'non-reactive');
@@ -35,12 +73,6 @@ const getResultFlag = (value, range, alertable = true, gender) => {
 
   const observed = numberFrom(value);
   if (!Number.isFinite(observed)) return '';
-  if (/^(?:male|female|m|f):/i.test(reference)) {
-    const sex = String(gender ?? '').trim().toLowerCase();
-    if (sex !== 'male' && sex !== 'female') return '';
-    const sections = [...reference.matchAll(/\b(male|female|m|f):\s*(.*?)(?=\s*[\u00b7;]?\s*\b(?:male|female|m|f):|$)/gi)];
-    reference = sections.find((section) => section[1].toLowerCase()[0] === sex[0])?.[2]?.trim() || '';
-  }
   // A single trailing unit or parenthetical note is supported. Multiple rules stay unclassified.
   reference = reference.replace(/\s*\([^()]*\)\s*$/, '').replace(/\s*%$/, '').trim();
   const bounds = reference.match(interval);
@@ -59,4 +91,4 @@ const getResultFlag = (value, range, alertable = true, gender) => {
   return observed < boundary ? 'L' : '';
 };
 
-export { getResultFlag, qualitativeOptions, normalizeBinaryResult };
+export { getReferenceRangeSelection, getResultFlag, qualitativeOptions, normalizeBinaryResult };
