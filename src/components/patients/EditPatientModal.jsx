@@ -78,7 +78,7 @@ export default function EditPatientModal({ patient, isOpen, onClose }) {
     setFormData((prev) => {
       const updated = { ...prev, [name]: value };
       if (name === 'title') {
-        updated.gender = genderForTitle(value);
+        updated.gender = genderForTitle(value) || prev.gender;
       }
       return updated;
     });
@@ -105,7 +105,7 @@ export default function EditPatientModal({ patient, isOpen, onClose }) {
 
     setSubmitting(true);
     try {
-      await updatePatient(patient.id, {
+      await updatePatient(patient.backendId || patient.id, {
         title: formData.title,
         name: formData.name.trim(),
         age: Number(formData.age),
@@ -124,7 +124,8 @@ export default function EditPatientModal({ patient, isOpen, onClose }) {
       });
       onClose();
     } catch (err) {
-      setError(err.message || 'Failed to update patient details.');
+      setError(err.details?.map(({ path, message }) => path ? path + ': ' + message : message).join(' ') ||
+        err.message || 'Failed to update patient details.');
     } finally {
       setSubmitting(false);
     }
@@ -178,13 +179,12 @@ export default function EditPatientModal({ patient, isOpen, onClose }) {
             {/* Title */}
             <label>
               <span className="field-label">
-                Title <span className="required-star" style={{ fontWeight: 'bold', marginLeft: '3px' }}>*</span>
+                Title
               </span>
               <select
                 name="title"
                 value={formData.title}
                 onChange={handleChange}
-                required
               >
                 <option value="">Select title</option>
                 {formData.title && !PATIENT_TITLES.includes(formData.title) && (

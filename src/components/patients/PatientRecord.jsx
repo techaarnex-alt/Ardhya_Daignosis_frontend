@@ -16,12 +16,26 @@ export default function PatientRecord() {
     setView,
     setNewReportPatientId,
     openReport,
+    getReportForEdit,
     setSelectedId,
   } = useApp();
 
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editingReport, setEditingReport] = useState(null);
   const [serverReports, setServerReports] = useState(null);
+  const [historyError, setHistoryError] = useState('');
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyAttempt, setHistoryAttempt] = useState(0);
+  const [editError, setEditError] = useState('');
+
+  const openReportEditor = async (report) => {
+    setEditError('');
+    try {
+      setEditingReport(await getReportForEdit(report.backendId || report.id));
+    } catch (error) {
+      setEditError(error.message || 'Unable to load the report for editing.');
+    }
+  };
 
   useEffect(() => {
     const id = recordPatient?.backendId || recordPatient?.id;
@@ -30,10 +44,14 @@ export default function PatientRecord() {
       return;
     }
     let active = true;
+    setHistoryError('');
+    setHistoryLoading(true);
+    setServerReports(null);
     api
       .getPatient(id)
       .then((res) => {
-        if (!active || !res || !Array.isArray(res.reports)) return;
+        if (!active) return;
+        if (!Array.isArray(res?.reports)) throw new Error('Unable to load report history.');
         setServerReports(
           res.reports.map((r) => ({
             id: r._id,
@@ -59,11 +77,12 @@ export default function PatientRecord() {
           }))
         );
       })
-      .catch(() => {});
+      .catch((error) => { if (active) setHistoryError(error.message); })
+      .finally(() => { if (active) setHistoryLoading(false); });
     return () => {
       active = false;
     };
-  }, [recordPatient?.backendId, recordPatient?.id]);
+  }, [recordPatient?.backendId, recordPatient?.id, historyAttempt]);
 
   if (!recordPatient) return null;
 
@@ -170,16 +189,22 @@ export default function PatientRecord() {
 
       <section className="panel">
         <h2>Report history</h2>
-        <ReportList
+        {editError && <p role="alert">{editError}</p>}
+        {historyLoading && <p role="status">Loading report history…</p>}
+        {historyError && <div role="alert">
+          <p>{historyError}</p>
+          <button type="button" onClick={() => setHistoryAttempt((attempt) => attempt + 1)}>Retry</button>
+        </div>}
+        {!historyLoading && !historyError && <ReportList
           reports={patientReports}
           patients={data.patients}
           onOpen={openReport}
-          onEdit={(report) => setEditingReport(report)}
+          onEdit={openReportEditor}
           onResults={(report) => {
             setSelectedId(report.id);
             setView('results');
           }}
-        />
+        />}
       </section>
 
       {isEditOpen && (
@@ -195,6 +220,7 @@ export default function PatientRecord() {
           report={editingReport}
           patient={recordPatient}
           isOpen={Boolean(editingReport)}
+          onSaved={() => setHistoryAttempt((attempt) => attempt + 1)}
           onClose={() => setEditingReport(null)}
         />
       )}

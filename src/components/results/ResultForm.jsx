@@ -59,8 +59,9 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
       const key = t.reportItemId || t.name;
       initial[key] = {
         value: t.value || '',
-        optionIds: t.selectedOptions?.map((item) => item.id) ||
-          (['select', 'radio', 'multi-select'].includes(t.resultConfig?.control) ? [] : undefined),
+        optionIds: ['select', 'radio', 'multi-select'].includes(t.resultConfig?.control)
+          ? (t.selectedOptions || []).map((item) => item.id)
+          : undefined,
         remark: t.remark || '',
       };
     });
@@ -72,7 +73,8 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
   const [savingDraft, setSavingDraft] = useState(false);
   const canLoadApprovedFormulas = ['administrator', 'pathologist', 'technician'].includes(currentUser?.role);
   const canFinalize = ['administrator', 'pathologist'].includes(currentUser?.role);
-  const preview = useCalculationPreview(report, valuesMap);
+  const [previewValues, setPreviewValues] = useState(valuesMap);
+  const preview = useCalculationPreview(report, previewValues, appliedRows);
   const [formulaPreviews, setFormulaPreviews] = useState({});
   const [formulaPreviewError, setFormulaPreviewError] = useState('');
   useEffect(() => {
@@ -96,7 +98,7 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
     };
   }, [originalReport.backendId, originalReport.id]);
 
-  const updateFieldValue = (key, field, val) => {
+  const updateFieldValue = (key, field, val, commitPreview = false) => {
     setValuesMap((prev) => ({
       ...prev,
       [key]: {
@@ -104,6 +106,12 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
         [field]: val,
       },
     }));
+    if (commitPreview) {
+      setPreviewValues((prev) => ({
+        ...prev,
+        [key]: { ...prev[key], [field]: val },
+      }));
+    }
   };
 
   // Reorder & drag state
@@ -425,12 +433,18 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                       )}
                   </td>
                   <td>
-                    <div className="result-observed-field">
+                    <div className="result-observed-field"
+                      onBlur={() => {
+                        const committed = previewValues[rowKey];
+                        if (committed?.value !== currentVals.value || committed?.optionIds !== currentVals.optionIds) {
+                          setPreviewValues((prev) => ({ ...prev, [rowKey]: currentVals }));
+                        }
+                      }}>
                       {isNegativePositive ? (
                         <select aria-label={test.name + ' result'} required={!test.optional}
                           value={binaryUsesIds ? currentVals.optionIds[0] || '' : (binaryLabels.find((option) => normalizeBinaryResult(option) === normalizeBinaryResult(currentVals.value)) || '')}
                           style={{ fontWeight: binaryAbnormal ? 700 : 400 }}
-                          onChange={(event) => updateFieldValue(rowKey, binaryUsesIds ? 'optionIds' : 'value', binaryUsesIds ? (event.target.value ? [event.target.value] : []) : event.target.value)}>
+                          onChange={(event) => updateFieldValue(rowKey, binaryUsesIds ? 'optionIds' : 'value', binaryUsesIds ? (event.target.value ? [event.target.value] : []) : event.target.value, true)}>
                           <option value="">Select result</option>
                           {binaryUsesIds ? binaryOptions.map((item) => <option key={item.id} value={item.id}>{item.label}</option>) :
                             binaryLabels.map((option) => <option key={option} value={option}>{option}</option>)}
@@ -438,7 +452,7 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                       ) : test.resultConfig || test.formulaSnapshot ? (
                         <DynamicResultInput test={test} value={test.formulaSnapshot ? calculated?.value : currentVals.value}
                           optionIds={currentVals.optionIds} onValue={(value) => updateFieldValue(rowKey, 'value', value)}
-                          onOptions={(ids) => updateFieldValue(rowKey, 'optionIds', ids)} />
+                          onOptions={(ids) => updateFieldValue(rowKey, 'optionIds', ids, true)} />
                       ) : test.testType === 'document' || test.inputType === 'multiline' ? (
                         <textarea
                           name={test.name}
@@ -456,7 +470,7 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                           name={test.name}
                           aria-label={test.name + ' result'}
                           value={currentVals.value}
-                          onChange={(e) => updateFieldValue(rowKey, 'value', e.target.value)}
+                          onChange={(e) => updateFieldValue(rowKey, 'value', e.target.value, true)}
                           required={!test.optional}
                         >
                           <option value="">Select result</option>

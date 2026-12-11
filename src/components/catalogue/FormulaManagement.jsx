@@ -10,8 +10,20 @@ export default function FormulaManagement({ initialId }) {
   const [selectedId, setSelectedId] = useState(initialId || '');
   const [mode, setMode] = useState(initialId ? (new URLSearchParams(window.location.search).get('action') === 'edit' ? 'edit' : 'view') : '');
   const [message, setMessage] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [loading, setLoading] = useState(true);
   const detailPanel = useRef(null);
-  const load = () => api.formulas().then(setFormulas).catch((error) => setMessage(error.message));
+  const load = async () => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      setFormulas(await api.formulas());
+    } catch (error) {
+      setLoadError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
   useEffect(() => { load(); }, []);
   const selected = formulas.find((item) => item._id === selectedId);
   const panelOpen = mode === 'new' || Boolean(mode && selected);
@@ -88,7 +100,12 @@ export default function FormulaManagement({ initialId }) {
       {message && <p role="status">{message}</p>}
     </section>}
     {!panelOpen && message && <p role="status">{message}</p>}
-    <div className="overflow-x-auto"><table className="app-table">
+    {loading && <p role="status">Loading formulas…</p>}
+    {loadError && <div role="alert">
+      <p>{loadError}</p>
+      <button type="button" onClick={load}>Retry</button>
+    </div>}
+    {!loading && !loadError && <div className="overflow-x-auto"><table className="app-table">
       <thead><tr>{['Formula Name', 'Category', 'Expression', 'Dependencies', 'Output Unit', 'Version', 'Status', 'Actions']
         .map((heading) => <th key={heading}>{heading}</th>)}</tr></thead>
       <tbody>{formulas.map((formula) => {
@@ -103,6 +120,6 @@ export default function FormulaManagement({ initialId }) {
               <button key={action} type="button" onClick={() => select(formula._id, action)}>{label}</button>)}
           </div></td></tr>;
       })}</tbody>
-    </table></div>
+    </table></div>}
   </section>;
 }

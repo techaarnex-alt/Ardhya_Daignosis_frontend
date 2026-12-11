@@ -259,7 +259,11 @@ export default function ReportDocument({
                   <React.Fragment key={tech.name}>
                     <strong>{tech.name}</strong>
                     <br />
-                    {tech.qualification}
+                    {tech.registration?.includes('16642') &&
+                      /\bSaumya Mishra\b/i.test(tech.name) &&
+                      /^DM[CL]T$/.test(tech.qualification?.replace(/[.\s]/g, '').toUpperCase() ?? '')
+                      ? 'D.M.L.T'
+                      : tech.qualification?.replace(/\bDMLT\b/gi, 'D.M.L.T')}
                     <br />
                     {tech.registration}
                     <br />

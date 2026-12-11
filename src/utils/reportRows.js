@@ -30,28 +30,14 @@ export function normalizeReportItem(item, previous = {}) {
   };
 }
 
-// The existing results/finalize endpoints accept report-item snapshots. Keep the
-// server's immutable report row shape while saving the frontend-selected range.
 export function reportItemPayload(row) {
-  const {
-    reportItemId,
-    name,
-    unit,
-    range,
-    category,
-    rate,
-    alertable,
-    ...item
-  } = row;
+  const { reportItemId, value, optionIds, override, remark } = row;
+  const calculated = row.formulaSnapshot || row.resultConfig?.control === 'calculated';
+  const observation = Array.isArray(optionIds) ? { optionIds } : { value };
   return {
-    ...item,
-    ...(reportItemId ? { _id: reportItemId } : {}),
-    testNameSnapshot: name,
-    unitSnapshot: unit || '',
-    rangeSnapshot: range || '',
-    categorySnapshot: category || '',
-    rateSnapshot: rate,
-    alertableSnapshot: alertable,
+    reportItemId,
+    remark,
+    ...(calculated ? { override } : observation),
   };
 }
 

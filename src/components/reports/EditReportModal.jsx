@@ -1,12 +1,15 @@
-import { api } from '../../api';
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { patientName } from '../../utils/helpers';
 import { LuSquarePen } from 'react-icons/lu';
+import DynamicResultInput from '../results/subcomponents/DynamicResultInput';
 import './EditReportModal.css';
 
-export default function EditReportModal({ report, patient, isOpen, onClose }) {
-  const { updateReport, metadata, syncWithBackend, currentUser } = useApp();
+const choiceControls = ['select', 'radio', 'multi-select'];
+
+export default function EditReportModal({ report, patient, isOpen, onClose, onSaved }) {
+  const { updateReport, metadata, currentUser } = useApp();
+  const canEditResults = ['administrator', 'pathologist', 'technician'].includes(currentUser?.role);
   const sampleTypes = Array.from(
     new Set([...(metadata?.sampleTypes || []), ...(report?.sampleType ? [report.sampleType] : [])])
   );
@@ -20,7 +23,6 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
     tests: [],
   });
 
-  const [reopenReason, setReopenReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -34,7 +36,8 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
         fee: report.fee !== undefined ? report.fee : 0,
         tests: (report.tests || []).map((t) => ({
           name: t.name || '',
-          value: t.value || '',
+          value: String(t.value ?? ''),
+          optionIds: (t.selectedOptions || []).map((option) => option.id),
           unit: t.unit || '',
           range: t.range || '',
           remark: t.remark || '',
@@ -59,29 +62,8 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
 
   if (!isOpen || !report) return null;
 
-  if (report.status === 'Final') {
-    const canReopen = ['administrator', 'pathologist'].includes(currentUser?.role);
-    return <div className="modal-backdrop"><section className="modal-container edit-report-modal p-4" role="dialog" aria-label="Reopen report">
-      <h2>Finalized report</h2>
-      {canReopen && <form className="grid gap-2" onSubmit={async (event) => {
-        event.preventDefault();
-        setSubmitting(true);
-        try {
-          await api.reopenReport(report.backendId || report.id, reopenReason);
-          await syncWithBackend?.();
-          setReopenReason('');
-          onClose();
-        } catch (err) { setError(err.message); }
-        finally { setSubmitting(false); }
-      }}>
-        <label>Clinical reason <textarea minLength={5} required value={reopenReason}
-          onChange={(event) => setReopenReason(event.target.value)} /></label>
-        <button type="submit" disabled={submitting}>Reopen for correction</button>
-      </form>}
-      {error && <p role="alert">{error}</p>}
-      <button type="button" onClick={onClose}>Close</button>
-    </section></div>;
-  }
+  const finalized = report.status === 'Final';
+  const canSave = !finalized || ['administrator', 'pathologist'].includes(currentUser?.role);
 
   const handleFieldChange = (e) => {
     const { name, value } = e.target;
@@ -99,26 +81,40 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    if (!canSave) return;
 
     setSubmitting(true);
     try {
-      await updateReport(report.id, {
+      const items = canEditResults ? formData.tests.flatMap((test, index) => {
+        const original = report.tests[index];
+        const remark = test.remark.trim();
+        const changes = {};
+        if (remark !== String(original.remark ?? '').trim()) changes.remark = remark;
+        if (!test.formulaSnapshot && test.resultConfig?.control !== 'calculated') {
+          if (choiceControls.includes(test.resultConfig?.control)) {
+            const previousIds = (original.selectedOptions || []).map((option) => option.id);
+            if (JSON.stringify(test.optionIds) !== JSON.stringify(previousIds)) changes.optionIds = test.optionIds;
+          } else if (test.value.trim() !== String(original.value ?? '').trim()) {
+            changes.value = test.value.trim();
+          }
+        }
+        return Object.keys(changes).length ? [{ reportItemId: test.reportItemId, ...changes }] : [];
+      }) : [];
+      await updateReport(report.backendId || report.id, {
         sampleType: formData.sampleType,
         reportedOn: formData.reportedOn.trim(),
         collectedOn: formData.collectedOn.trim(),
         fee: Number(formData.fee),
-        items: formData.tests.filter((t) => !t.formulaSnapshot && !t.resultConfig).map((t) => ({
-          reportItemId: t.reportItemId,
-          testName: t.name,
-          value: t.value.trim(),
-          unit: t.unit.trim(),
-          referenceRange: t.range.trim(),
-          remark: t.remark.trim(),
-        })),
+        expectedVersion: report.version ?? (finalized ? 1 : undefined),
+        ...(finalized ? { amendFinalized: true } : {}),
+        ...(items.length ? { items } : {}),
       });
+      onSaved?.();
       onClose();
     } catch (err) {
-      setError(err.message || 'Failed to update report.');
+      const details = Array.isArray(err.details)
+        ? err.details.map(({ path, message }) => path ? path + ': ' + message : message).join(' ') : '';
+      setError(details || err.message || 'Failed to update report.');
     } finally {
       setSubmitting(false);
     }
@@ -156,6 +152,7 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
         {error && <div className="modal-error-banner">{error}</div>}
 
         <form onSubmit={handleSubmit} className="edit-report-form">
+          {!canSave && <p>Only an administrator or pathologist can save edits to a finalized report.</p>}
           <div className="form-grid edit-report-meta-grid">
             <label>
               Report number
@@ -236,20 +233,26 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
                 </thead>
                 <tbody>
                   {formData.tests.map((test, index) => (
-                    <tr key={test.name || index}>
+                    <tr key={test.reportItemId || index}>
                       <td>
                         <b>{test.name}</b>
                       </td>
                       <td>
-                        <input
+                        {canEditResults && (test.resultConfig || test.formulaSnapshot) ? (
+                          <DynamicResultInput test={{ ...test, optional: true }} value={test.value}
+                            optionIds={test.optionIds}
+                            onValue={(value) => handleTestValueChange(index, 'value', value)}
+                            onOptions={(ids) => handleTestValueChange(index, 'optionIds', ids)} />
+                        ) : <input
                           type="text"
                           value={test.value}
+                          readOnly={!canEditResults}
                           onChange={(e) =>
                             handleTestValueChange(index, 'value', e.target.value)
                           }
                           placeholder="Observed value"
                           className="report-val-input"
-                        />
+                        />}
                       </td>
                       <td>
                         <input
@@ -273,6 +276,7 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
                         <input
                           type="text"
                           value={test.remark}
+                          readOnly={!canEditResults}
                           onChange={(e) =>
                             handleTestValueChange(index, 'remark', e.target.value)
                           }
@@ -295,7 +299,7 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
             >
               Cancel
             </button>
-            <button type="submit" disabled={submitting}>
+            <button type="submit" disabled={submitting || !canSave}>
               {submitting ? 'Saving report...' : 'Save changes'}
             </button>
           </footer>

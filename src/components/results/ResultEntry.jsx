@@ -11,9 +11,11 @@ export default function ResultEntry() {
   const { data, setData, finalise } = useApp();
   const [search, setSearch] = useState('');
   const [selectedReportId, setSelectedReportId] = useState(null);
+  const [loadFailure, setLoadFailure] = useState(null);
 
   const handleOpenPendingReport = async (report) => {
     setSelectedReportId(report.id);
+    setLoadFailure(null);
     const backendId = report.backendId || report.id;
     if (!backendId) return;
     try {
@@ -34,7 +36,9 @@ export default function ResultEntry() {
           ),
         }));
       }
-    } catch {}
+    } catch (error) {
+      setLoadFailure({ reportId: report.id, message: error.message });
+    }
   };
 
   const patientsById = new Map(data.patients.map((patient) => [patient.id, patient]));
@@ -64,6 +68,12 @@ export default function ResultEntry() {
           <button type="button" className="result-entry-back" onClick={() => setSelectedReportId(null)}>
             Back to pending results
           </button>
+          {loadFailure?.reportId === selected.report.id && (
+            <div role="alert">
+              <p>{loadFailure.message}</p>
+              <button type="button" onClick={() => handleOpenPendingReport(selected.report)}>Retry loading report</button>
+            </div>
+          )}
           <ResultForm
             key={selected.report.id}
             report={selected.report}

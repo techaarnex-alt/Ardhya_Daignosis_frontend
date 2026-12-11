@@ -1,31 +1,4 @@
-const API_BASE = '/api/v1';
-
-async function handleResponse(res) {
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(json.message || res.statusText || 'API request failed');
-    err.status = res.status;
-    err.code = json.error?.code;
-    err.details = json.error?.details;
-    throw err;
-  }
-  return json.data;
-}
-
-async function request(path, method = 'GET', body, signal) {
-  const headers = { 'Content-Type': 'application/json' };
-  const options = {
-    method,
-    headers,
-    credentials: 'include',
-    cache: 'no-store',
-    ...(signal ? { signal } : {}),
-  };
-  if (body !== undefined && method !== 'GET' && method !== 'HEAD') {
-    options.body = JSON.stringify(body);
-  }
-  return handleResponse(await fetch(API_BASE + path, options));
-}
+import { request, login, logout, restoreSession } from './apiClient';
 
 function buildQuery(params = {}) {
   const entries = Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== '');
@@ -46,10 +19,10 @@ export const api = {
   },
 
   // Auth
-  login(identifier, password) {
+  login(identifier, password, resume) {
     const isEmail = identifier && identifier.includes('@');
     const body = isEmail ? { email: identifier, password } : { username: identifier, password };
-    return request('/auth/login', 'POST', body);
+    return login(body, resume);
   },
   getMe() {
     return request('/me');
@@ -58,7 +31,11 @@ export const api = {
     return request('/auth/profile', 'PUT', payload);
   },
   logout() {
-    return request('/auth/logout', 'POST');
+    return logout();
+  },
+  restoreSession,
+  logoutAll() {
+    return logout(true);
   },
   forgetPassword(payload) {
     return request('/auth/forget-password', 'POST', payload);

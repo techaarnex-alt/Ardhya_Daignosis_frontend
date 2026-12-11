@@ -6,6 +6,7 @@ import React, {
   useRef,
 } from 'react';
 import { api } from '../api';
+import { subscribeToSession } from '../apiClient';
 import { EMPTY_LAB_PROFILE } from '../constants';
 import { normalizeReportItems, reportItemPayload } from '../utils/reportRows';
 import { createReportPdf, waitForReportPages } from '../utils/reportPdf';
@@ -283,6 +284,10 @@ export function AppProvider({ children }) {
   const [loginError, setLoginError] = useState('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
+  const [bootstrapAttempt, setBootstrapAttempt] = useState(0);
+  const [bootstrapError, setBootstrapError] = useState('');
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const [screenErrors, setScreenErrors] = useState({});
   const [loggedIn, setLoggedIn] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
   const [labProfile, setLabProfile] = useState(EMPTY_LAB_PROFILE);
@@ -300,14 +305,14 @@ export function AppProvider({ children }) {
   };
 
   const canViewReportNotifications = Boolean(
-    loggedIn && currentUser?.role && reportNotificationRoles.includes(currentUser.role)
+    loggedIn && !sessionExpired && currentUser?.role && reportNotificationRoles.includes(currentUser.role)
   );
   const reportReady = useReportReadyNotifications(
     canViewReportNotifications && view === 'dashboard',
     currentUser?._id || currentUser?.id
   );
 
-  // Restore session via HttpOnly cookie + load public lab profile & metadata on initial mount
+  // Restore the session before protected screens begin loading.
   useEffect(() => {
     let active = true;
     const bootstrap = async () => {
@@ -315,7 +320,7 @@ export function AppProvider({ children }) {
         sessionRequest.current ??= Promise.allSettled([
           api.getLaboratory(),
           api.getMetadata(),
-          api.getMe(),
+          api.restoreSession(),
         ]);
         const [labRes, metaRes, meRes] = await sessionRequest.current;
         if (active) sessionRequest.current = null;
@@ -338,6 +343,7 @@ export function AppProvider({ children }) {
           }
           setLoggedIn(true);
         } else {
+          if (meRes.status === 'rejected') setBootstrapError(meRes.reason.message);
           setCurrentUser(null);
           setLoggedIn(false);
         }
@@ -349,7 +355,7 @@ export function AppProvider({ children }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [bootstrapAttempt]);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -408,6 +414,12 @@ export function AppProvider({ children }) {
     }
 
     const entry = { promise: null, loadedAt: 0 };
+    setScreenErrors((previous) => {
+      if (!previous[key]) return previous;
+      const next = { ...previous };
+      delete next[key];
+      return next;
+    });
     requests.set(key, entry);
     const isCurrent = () => screenRequests.current === requests && requests.get(key) === entry;
     entry.promise = Promise.resolve()
@@ -420,7 +432,7 @@ export function AppProvider({ children }) {
       .catch((error) => {
         if (!isCurrent()) return;
         requests.delete(key);
-        console.warn('Unable to load ' + key + ':', error);
+        setScreenErrors((previous) => ({ ...previous, [key]: error.message || 'Unable to load data.' }));
       })
       .finally(() => {
         entry.promise = null;
@@ -491,8 +503,8 @@ export function AppProvider({ children }) {
   };
 
   useEffect(() => {
-    if (loggedIn) loadScreen();
-  }, [view, loggedIn]);
+    if (loggedIn && !sessionExpired) loadScreen();
+  }, [view, loggedIn, sessionExpired]);
 
   // Helper: resolve patient from state or snapshot
   const resolvePatientForReport = (report) => {
@@ -766,20 +778,29 @@ export function AppProvider({ children }) {
     return { success: true, patient };
   };
 
+  const openPatientRecord = async (patient) => {
+    try {
+      const fullPatient = mapBackendPatient(await api.getPatient(patient.backendId || patient.id));
+      setData((current) => ({
+        ...current,
+        patients: [...current.patients.filter((row) => row.backendId !== fullPatient.backendId), fullPatient],
+      }));
+      setPatientRecordId(fullPatient.id);
+      setView('patientrecord');
+    } catch (error) {
+      setNotice({ message: error.message || 'Failed to open patient record.', type: 'error' });
+    }
+  };
+
+  const getReportForEdit = async (id) => mapBackendReport(await api.getReport(id));
+
   const updatePatient = async (patientId, payload) => {
     const existing = data.patients.find(
       (p) => p.id === patientId || p.backendId === patientId
     );
     const identifier = existing?.backendId || patientId;
 
-    let backendResult = null;
-    try {
-      backendResult = await api.updatePatient(identifier, payload);
-    } catch (err) {
-      setNotice({ message: err.message || 'Failed to update patient details.', type: 'error' });
-      throw err;
-    }
-
+    const backendResult = await api.updatePatient(identifier, payload);
     const updatedPatient = mapBackendPatient(backendResult);
 
     setData((current) => ({
@@ -793,7 +814,6 @@ export function AppProvider({ children }) {
         r.patientId === updatedPatient.id || r.patientBackendId === updatedPatient.backendId
           ? {
               ...r,
-              sampleType: updatedPatient.sampleType || r.sampleType,
               patientSnapshot: r.patientSnapshot
                 ? {
                     ...r.patientSnapshot,
@@ -803,7 +823,11 @@ export function AppProvider({ children }) {
                     ageUnit: updatedPatient.ageUnit,
                     gender: updatedPatient.gender,
                     mobile: updatedPatient.mobile,
+                    email: updatedPatient.email,
                     address: updatedPatient.address,
+                    aadhaar: updatedPatient.aadhaar,
+                    patientHistory: updatedPatient.patientHistory,
+                    onlineReportRequested: updatedPatient.onlineReportRequested,
                     sampleType: updatedPatient.sampleType,
                   }
                 : r.patientSnapshot,
@@ -812,7 +836,6 @@ export function AppProvider({ children }) {
       ),
     }));
 
-    setNotice({ message: 'Patient details updated successfully', type: 'success' });
     return updatedPatient;
   };
 
@@ -824,7 +847,7 @@ export function AppProvider({ children }) {
 
     const backendResult = await api.updateReport(identifier, {
       ...payload,
-      expectedVersion: existing?.version,
+      expectedVersion: payload.expectedVersion ?? existing?.version,
     });
     const updatedReport = mapBackendReport(backendResult);
     if (existing?.invoice && !updatedReport.invoice) {
@@ -837,7 +860,6 @@ export function AppProvider({ children }) {
         report.id === updatedReport.id ? updatedReport : report
       ),
     }));
-    setNotice({ message: 'Report updated successfully', type: 'success' });
     invalidateMetrics();
     return updatedReport;
   };
@@ -1372,14 +1394,12 @@ export function AppProvider({ children }) {
     }
   };
 
-  const handleLogout = async () => {
-    try {
-      await api.logout();
-    } catch (err) {
-      console.warn('Logout error:', err);
-    } finally {
+  useEffect(() => subscribeToSession((event) => {
+    if (event === 'logout') {
       setLoggedIn(false);
       setCurrentUser(null);
+      setSessionExpired(false);
+      setScreenErrors({});
       screenRequests.current = new Map();
       setBookingTests([]);
       setTestBookingLoading(false);
@@ -1390,11 +1410,59 @@ export function AppProvider({ children }) {
       setSelectedId(null);
       setInvoiceId(null);
       setPatientRecordId(null);
+      setNewReportPatientId('');
+      setNewReportDoctorId('');
+      setBookingFee(0);
+      setRegistrationGender('');
+      setReportPrintMode(null);
+      setReportPdfMode(null);
+      setPatientSearch('');
+      setNotice('');
+      setLoginError('');
       setView('dashboard');
+    } else if (loggedIn) {
+      setLoginError('');
+      setSessionExpired(true);
+    }
+  }), [loggedIn]);
+
+  const handleLogout = async () => {
+    try {
+      await api.logout();
+    } catch (error) {
+      setLoginError(error.message);
+      setNotice({ message: error.message, type: 'error' });
+    }
+  };
+
+  const resumeSession = async (event) => {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    setAuthLoading(true);
+    setLoginError('');
+    try {
+      const result = await api.login(String(fields.get('username')).trim(), String(fields.get('password')), true);
+      setCurrentUser(result.user);
+      setSessionExpired(false);
+      screenRequests.current = new Map();
+    } catch (error) {
+      setLoginError(error.message);
+    } finally {
+      setAuthLoading(false);
     }
   };
 
   const value = {
+    bootstrapError,
+    retryBootstrap: () => {
+      setBootstrapError('');
+      setAuthChecked(false);
+      setBootstrapAttempt((attempt) => attempt + 1);
+    },
+    sessionExpired,
+    resumeSession,
+    screenError: (SCREEN_RESOURCES[view] || []).map((key) => screenErrors[key]).find(Boolean),
+    retryScreen: loadScreen,
     canViewReportNotifications,
     reportReadyNotifications: reportReady.notifications,
     reportNotificationsUnavailable: reportReady.unavailable,
@@ -1496,6 +1564,8 @@ export function AppProvider({ children }) {
     syncWithBackend,
     chosenInvestigations,
     registerPatient,
+    openPatientRecord,
+    getReportForEdit,
     updatePatient,
     updateReport,
     finalise,

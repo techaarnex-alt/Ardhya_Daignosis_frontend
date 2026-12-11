@@ -82,7 +82,7 @@ export default function Patients() {
     data,
     metadata,
     setView,
-    setPatientRecordId,
+    openPatientRecord,
     setNewReportPatientId,
     patientSearch,
     setPatientSearch,
@@ -202,8 +202,7 @@ export default function Patients() {
 
   const handleSelectPatient = (patient) => {
     setIsMobileFocused(false);
-    setPatientRecordId(patient.id);
-    setView('patientrecord');
+    openPatientRecord(patient);
   };
 
   const onFormSubmit = async (formData, event) => {
@@ -282,10 +281,7 @@ export default function Patients() {
           reports={data.reports}
           searchQuery={patientSearch}
           onSearchChange={setPatientSearch}
-          onOpen={(patient) => {
-            setPatientRecordId(patient.id);
-            setView('patientrecord');
-          }}
+          onOpen={openPatientRecord}
           onEdit={(patient) => setEditingPatient(patient)}
           onNewReport={(patient) => {
             setNewReportPatientId(patient.id);
