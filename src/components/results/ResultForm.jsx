@@ -480,15 +480,22 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                           {options.map((option) => <option key={option}>{option}</option>)}
                         </select>
                       ) : (
-                        <input
+                        <select
                           name={test.name}
-                          value={currentVals.value}
-                          onChange={(e) =>
-                            updateFieldValue(rowKey, 'value', e.target.value)
-                          }
-                          placeholder="Enter result"
+                          aria-label={test.name + ' result'}
+                          value={['Negative', 'Positive'].find((option) =>
+                            normalizeBinaryResult(option) === normalizeBinaryResult(currentVals.value)
+                          ) || currentVals.value}
+                          onChange={(e) => updateFieldValue(rowKey, 'value', e.target.value, true)}
                           required={!test.optional}
-                        />
+                        >
+                          <option value="">Select result</option>
+                          {currentVals.value && !['Negative', 'Positive'].some((option) =>
+                            normalizeBinaryResult(option) === normalizeBinaryResult(currentVals.value)
+                          ) && <option value={currentVals.value}>{currentVals.value}</option>}
+                          <option value="Negative">Negative</option>
+                          <option value="Positive">Positive</option>
+                        </select>
                       )}
                     </div>
                     {test.formulaSnapshot?.definition && ['administrator', 'pathologist'].includes(currentUser?.role) &&
