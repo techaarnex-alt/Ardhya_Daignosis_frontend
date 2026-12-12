@@ -374,6 +374,8 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                   currentVals.optionIds.includes(item.id) && item.interpretation === 'abnormal') ? 'A' : '')
                   : getResultFlag(currentVals.value, rangeSelection.range, test.alertable);
               const options = test.legacyResultOptions || [];
+              const bloodGroupOptions = ['A', 'B', 'O', 'AB'];
+              const isBloodGroup = String(test.name || '').trim().toLowerCase() === 'abo group';
 
               return (
                 <tr
@@ -478,6 +480,20 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                             <option value={currentVals.value}>{currentVals.value}</option>
                           )}
                           {options.map((option) => <option key={option}>{option}</option>)}
+                        </select>
+                      ) : isBloodGroup ? (
+                        <select
+                          name={test.name}
+                          aria-label={test.name + ' result'}
+                          value={currentVals.value}
+                          onChange={(e) => updateFieldValue(rowKey, 'value', e.target.value, true)}
+                          required={!test.optional}
+                        >
+                          <option value="">Select result</option>
+                          {currentVals.value && !bloodGroupOptions.includes(currentVals.value) && (
+                            <option value={currentVals.value}>{currentVals.value}</option>
+                          )}
+                          {bloodGroupOptions.map((option) => <option key={option} value={option}>{option}</option>)}
                         </select>
                       ) : (
                         <select
