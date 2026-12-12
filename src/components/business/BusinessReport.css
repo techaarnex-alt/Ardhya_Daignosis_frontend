@@ -162,3 +162,165 @@
   font-weight: 800;
   color: #104921;
 }
+
+.business-report-controls {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 18px;
+  padding: 16px 20px !important;
+}
+
+.business-period-field {
+  display: flex;
+  min-width: 170px;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.business-period-field label {
+  color: #476951;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.business-period-field select,
+.business-period-field input {
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid #cfe8d6;
+  border-radius: 7px;
+  background: #fff;
+  color: #163e21;
+  font: inherit;
+}
+
+.business-print-button {
+  min-height: 36px;
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 7px;
+  background: #1c823a;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.business-print-button:hover {
+  background: #166b30;
+}
+
+.business-print-period {
+  display: none;
+}
+
+.business-payment-table-wrap {
+  overflow-x: auto;
+  margin-bottom: 18px;
+}
+
+.business-payment-table {
+  width: 100%;
+  min-width: 660px;
+  border-collapse: collapse;
+  color: #1b3d25;
+  font-size: 13px;
+}
+
+.business-payment-table th,
+.business-payment-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid #e5f1e8;
+  text-align: left;
+}
+
+.business-payment-table th {
+  background: #f4fbf6;
+  color: #476951;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.business-payment-table td:first-child {
+  width: 58px;
+  color: #648b70;
+  font-weight: 700;
+}
+
+.business-payment-table td:nth-child(4) {
+  color: #0d5d2a;
+  font-weight: 800;
+}
+
+.business-payment-method {
+  display: inline-flex;
+  padding: 3px 8px;
+  border: 1px solid #cdebd5;
+  border-radius: 999px;
+  background: #f2fcf5;
+  color: #1c823a;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.business-no-payments {
+  padding: 22px !important;
+  color: #648b70;
+  text-align: center !important;
+}
+
+@media screen and (max-width: 768px) {
+  .business-report-controls {
+    align-items: stretch;
+  }
+
+  .business-period-field,
+  .business-print-button {
+    width: 100%;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .business-container,
+  .business-container * {
+    visibility: visible;
+  }
+
+  .business-container {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+  }
+
+  .business-report-controls {
+    display: none;
+  }
+
+  .business-print-period {
+    display: block;
+    margin: 0 0 14px;
+    color: #476951;
+    font-size: 12px;
+  }
+
+  .business-metric-card,
+  .business-summary-card {
+    box-shadow: none !important;
+  }
+
+  .business-payment-table-wrap {
+    overflow: visible;
+  }
+}
