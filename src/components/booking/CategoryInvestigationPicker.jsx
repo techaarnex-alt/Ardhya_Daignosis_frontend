@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import TestCategoryIcon from '../common/TestCategoryIcon';
+import PanelParameterSelector, { defaultSelectedParameterIds, isMultiParameterTest } from './PanelParameterSelector';
 import './CategoryInvestigationPicker.css';
 
 export default function CategoryInvestigationPicker({
@@ -22,6 +23,7 @@ export default function CategoryInvestigationPicker({
   const [isFocused, setIsFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTests, setSelectedTests] = useState([]);
+  const [parameterSelections, setParameterSelections] = useState({});
   const [activeIndex, setActiveIndex] = useState(-1);
 
   const containerRef = useRef(null);
@@ -137,6 +139,7 @@ export default function CategoryInvestigationPicker({
           }
         }
 
+        const catalogueTest = testsLookupMap.get(lower);
         tests.push({
           id: typeof t === 'object' ? String(t.id || t._id || lower) : lower,
           name: name,
@@ -151,6 +154,10 @@ export default function CategoryInvestigationPicker({
             (typeof t === 'object' && (t.range || t.referenceRange)) ||
             (t.parameters && t.parameters[0]?.referenceRange) ||
             '',
+          testType: typeof t === 'object' ? (t.testType || catalogueTest?.testType) : catalogueTest?.testType,
+          parameters: typeof t === 'object' && Array.isArray(t.parameters) && t.parameters.length
+            ? t.parameters
+            : (catalogueTest?.parameters || []),
         });
       });
     }
@@ -173,6 +180,8 @@ export default function CategoryInvestigationPicker({
           category: groupName,
           categoryId: groupId,
           rate,
+          testType: p.testType || testsLookupMap.get(lower)?.testType,
+          parameters: Array.isArray(p.parameters) && p.parameters.length ? p.parameters : (testsLookupMap.get(lower)?.parameters || []),
         });
       });
     }
@@ -195,6 +204,8 @@ export default function CategoryInvestigationPicker({
           category: groupName,
           categoryId: groupId,
           rate,
+          testType: testsLookupMap.get(lower)?.testType,
+          parameters: testsLookupMap.get(lower)?.parameters || [],
         });
       });
     }
@@ -308,6 +319,18 @@ export default function CategoryInvestigationPicker({
     }
 
     setSelectedTests(next);
+    if (!isAlreadySelected && isMultiParameterTest(test)) {
+      setParameterSelections((current) => ({
+        ...current,
+        [test.id]: defaultSelectedParameterIds(test),
+      }));
+    } else if (isAlreadySelected) {
+      setParameterSelections((current) => {
+        const nextSelections = { ...current };
+        delete nextSelections[test.id];
+        return nextSelections;
+      });
+    }
     setSearchQuery('');
     if (inputRef.current) {
       inputRef.current.focus();
@@ -324,6 +347,14 @@ export default function CategoryInvestigationPicker({
       (t) => t.name.toLowerCase() !== testName.toLowerCase()
     );
     setSelectedTests(next);
+    const removed = selectedTests.find((test) => test.name.toLowerCase() === testName.toLowerCase());
+    if (removed) {
+      setParameterSelections((current) => {
+        const nextSelections = { ...current };
+        delete nextSelections[removed.id];
+        return nextSelections;
+      });
+    }
 
     if (onSelectionChange) {
       const total = next.reduce((sum, t) => sum + Number(t.rate || 0), 0);
@@ -500,21 +531,30 @@ export default function CategoryInvestigationPicker({
         >
           {/* Selected Test Chips inside the box */}
           {selectedTests.map((test) => (
-            <span key={test.name} className="selected-test-chip">
-              <span className="chip-name">{test.name}</span>
-              <span className="chip-rate">(Rs.{test.rate})</span>
-              <button
-                type="button"
-                className="chip-remove-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleRemoveTest(test.name);
-                }}
-                title={`Remove ${test.name}`}
-              >
-                ✕
-              </button>
-            </span>
+            <React.Fragment key={test.name}>
+              <span className="selected-test-chip">
+                <span className="chip-name">{test.name}</span>
+                <span className="chip-rate">(Rs.{test.rate})</span>
+                <button
+                  type="button"
+                  className="chip-remove-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleRemoveTest(test.name);
+                  }}
+                  title={`Remove ${test.name}`}
+                >
+                  ✕
+                </button>
+              </span>
+              {isMultiParameterTest(test) && (
+                <PanelParameterSelector
+                  test={test}
+                  selectedIds={parameterSelections[test.id] || defaultSelectedParameterIds(test)}
+                  onChange={(selectedIds) => setParameterSelections((current) => ({ ...current, [test.id]: selectedIds }))}
+                />
+              )}
+            </React.Fragment>
           ))}
 
           {/* Search / focus input */}

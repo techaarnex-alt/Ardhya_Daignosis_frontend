@@ -205,6 +205,73 @@
   color: #94b89f;
 }
 
+/* Parameter selection for booked multi-parameter investigations */
+.panel-parameter-selector {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid #d9eee0;
+  border-radius: 5px;
+  background: #fbfefc;
+  cursor: default;
+}
+
+.panel-parameter-select-all,
+.panel-parameter-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #315f3d;
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.panel-parameter-select-all {
+  padding-bottom: 5px;
+  margin-bottom: 5px;
+  border-bottom: 1px solid #e7f4ea;
+  color: #1c823a;
+  font-weight: 700;
+}
+
+.panel-parameter-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 5px 12px;
+}
+
+.panel-parameter-option input,
+.panel-parameter-select-all input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #1c823a;
+}
+
+.panel-parameter-option.is-required {
+  color: #476951;
+}
+
+.panel-parameter-required {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #648b70;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.panel-parameter-required svg {
+  width: 10px;
+  height: 10px;
+}
+
+.panel-parameter-safety-note {
+  display: block;
+  margin-top: 6px;
+  color: #648b70;
+  font-size: 10px;
+}
+
 /* Dropdown Menu (Opens directly below box on click) */
 .investigations-dropdown-menu {
   position: absolute;

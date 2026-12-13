@@ -15,6 +15,25 @@ import { getReferenceRangeSelection, getResultFlag, normalizeBinaryResult } from
 import { reportItemPayload } from '../../utils/reportRows';
 import { useApp } from '../../context/AppContext';
 
+// Only these qualitative investigations are recorded from a fixed list.
+const DROPDOWN_RESULT_TESTS = new Set([
+  'abo group',
+  'rh(d) type',
+  'chikungunya igm',
+  'chikungunya igg',
+  'dengue igg',
+  'dengue igm',
+  'scrub typhus igm',
+  'scrub typhus igg',
+  'anti-hav (total hepatitis a antibody)',
+  'anti-hav igm',
+  'anti-hav igg',
+  'aso (anti-streptolysin o) qualitative',
+  'dengue ns1',
+]);
+
+const isDropdownResultTest = (name) => DROPDOWN_RESULT_TESTS.has(String(name || '').trim().toLowerCase());
+
 export default function ResultForm({ report: originalReport, patient, onFinalise }) {
   const { testGroups, reorderReportTests, currentUser } = useApp();
 
@@ -59,7 +78,7 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
       const key = t.reportItemId || t.name;
       initial[key] = {
         value: t.value || '',
-        optionIds: ['select', 'radio', 'multi-select'].includes(t.resultConfig?.control)
+        optionIds: isDropdownResultTest(t.name) && ['select', 'radio', 'multi-select'].includes(t.resultConfig?.control)
           ? (t.selectedOptions || []).map((item) => item.id)
           : undefined,
         remark: t.remark || '',
@@ -362,7 +381,8 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
               const calculated = preview[rowKey];
               const reference = normalizeBinaryResult(test.range);
               const binaryLabels = ['reactive', 'non-reactive'].includes(reference) ? ['Non-reactive', 'Reactive'] : ['Negative', 'Positive'];
-              const isNegativePositive = ['negative', 'positive', 'reactive', 'non-reactive'].includes(reference) && !test.formulaSnapshot;
+              const usesDropdown = isDropdownResultTest(test.name);
+              const isNegativePositive = usesDropdown && ['negative', 'positive', 'reactive', 'non-reactive'].includes(reference) && !test.formulaSnapshot;
               const binaryOptions = (test.resultConfig?.options || []).filter((item) => item.isActive && binaryLabels.some((label) => normalizeBinaryResult(label) === normalizeBinaryResult(item.label)));
               const binaryUsesIds = binaryOptions.length === 2 && Array.isArray(currentVals.optionIds);
               const binaryValue = binaryUsesIds ? binaryOptions.find((item) => currentVals.optionIds.includes(item.id))?.label || '' : currentVals.value;
@@ -451,7 +471,7 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                           {binaryUsesIds ? binaryOptions.map((item) => <option key={item.id} value={item.id}>{item.label}</option>) :
                             binaryLabels.map((option) => <option key={option} value={option}>{option}</option>)}
                         </select>
-                      ) : test.resultConfig || test.formulaSnapshot ? (
+                      ) : test.formulaSnapshot || test.resultConfig?.control === 'calculated' || (usesDropdown && test.resultConfig) ? (
                         <DynamicResultInput test={test} value={test.formulaSnapshot ? calculated?.value : currentVals.value}
                           optionIds={currentVals.optionIds} onValue={(value) => updateFieldValue(rowKey, 'value', value)}
                           onOptions={(ids) => updateFieldValue(rowKey, 'optionIds', ids, true)} />
@@ -467,7 +487,7 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                           style={{ width: '100%', fontSize: '12px', padding: '6px' }}
                           required={!test.optional}
                         />
-                      ) : options.length ? (
+                      ) : usesDropdown && options.length ? (
                         <select
                           name={test.name}
                           aria-label={test.name + ' result'}
@@ -481,7 +501,7 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                           )}
                           {options.map((option) => <option key={option}>{option}</option>)}
                         </select>
-                      ) : isBloodGroup ? (
+                      ) : usesDropdown && isBloodGroup ? (
                         <select
                           name={test.name}
                           aria-label={test.name + ' result'}
@@ -496,22 +516,14 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                           {bloodGroupOptions.map((option) => <option key={option} value={option}>{option}</option>)}
                         </select>
                       ) : (
-                        <select
+                        <input
+                          type="text"
                           name={test.name}
                           aria-label={test.name + ' result'}
-                          value={['Negative', 'Positive'].find((option) =>
-                            normalizeBinaryResult(option) === normalizeBinaryResult(currentVals.value)
-                          ) || currentVals.value}
-                          onChange={(e) => updateFieldValue(rowKey, 'value', e.target.value, true)}
+                          value={currentVals.value}
+                          onChange={(e) => updateFieldValue(rowKey, 'value', e.target.value)}
                           required={!test.optional}
-                        >
-                          <option value="">Select result</option>
-                          {currentVals.value && !['Negative', 'Positive'].some((option) =>
-                            normalizeBinaryResult(option) === normalizeBinaryResult(currentVals.value)
-                          ) && <option value={currentVals.value}>{currentVals.value}</option>}
-                          <option value="Negative">Negative</option>
-                          <option value="Positive">Positive</option>
-                        </select>
+                        />
                       )}
                     </div>
                     {test.formulaSnapshot?.definition && ['administrator', 'pathologist'].includes(currentUser?.role) &&
