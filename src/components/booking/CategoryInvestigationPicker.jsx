@@ -143,6 +143,8 @@ export default function CategoryInvestigationPicker({
         tests.push({
           id: typeof t === 'object' ? String(t.id || t._id || lower) : lower,
           name: name,
+          bookingLabel: t.bookingLabel,
+          isCbc: t.isCbc,
           category: groupName,
           categoryId: groupId,
           rate,
@@ -166,6 +168,7 @@ export default function CategoryInvestigationPicker({
     if (Array.isArray(group.panels)) {
       group.panels.forEach((p) => {
         if (!p || !p.name) return;
+        if (!p.parameters?.length && tests.some((test) => test.bookingLabel === p.name.trim())) return;
         const lower = p.name.trim().toLowerCase();
         if (seen.has(lower)) return;
         seen.add(lower);
@@ -278,6 +281,7 @@ export default function CategoryInvestigationPicker({
     const q = searchQuery.toLowerCase().trim();
     return activeGroupTests.filter((t) =>
       t.name.toLowerCase().includes(q) ||
+      t.bookingLabel?.toLowerCase().includes(q) ||
       (q === 'kft' && /\bkidney\s+function\s+test\b/i.test(t.name)) ||
       (t.category && t.category.toLowerCase().includes(q))
     );
@@ -533,7 +537,7 @@ export default function CategoryInvestigationPicker({
           {selectedTests.map((test) => (
             <React.Fragment key={test.name}>
               <span className="selected-test-chip">
-                <span className="chip-name">{test.name}</span>
+                <span className="chip-name">{test.bookingLabel || test.name}</span>
                 <span className="chip-rate">(Rs.{test.rate})</span>
                 <button
                   type="button"
@@ -660,7 +664,7 @@ export default function CategoryInvestigationPicker({
                     >
                       <div className="test-item-left">
                         <span className="test-item-title">
-                          {test.name} <span className="test-item-rate">(Rs.{test.rate})</span>
+                          {test.bookingLabel || test.name} <span className="test-item-rate">(Rs.{test.rate})</span>
                         </span>
                         {test.category && (
                           <span className="test-item-category-tag">

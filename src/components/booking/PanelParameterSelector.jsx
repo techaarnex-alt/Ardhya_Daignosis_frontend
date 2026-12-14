@@ -47,7 +47,8 @@ export function resolvePanelParameterSelection(test, requestedIds) {
 
   parameters.forEach((parameter, index) => {
     const id = parameterId(parameter, index);
-    if (parameter?.optional !== true || parameter?.required === true || parameter?.resultConfig?.required === true) {
+    if (test.isCbc ? Boolean(parameter.bookingLock) :
+        parameter?.optional !== true || parameter?.required === true || parameter?.resultConfig?.required === true) {
       selected.add(id);
       locked.add(id);
     }
@@ -135,6 +136,9 @@ export default function PanelParameterSelector({ test, selectedIds, onChange }) 
         />
         <span>Select all parameters</span>
       </label>
+      {test.isCbc && (
+        <input type="hidden" name="cbcParameterIds" value={JSON.stringify(selection.selectedIds)} />
+      )}
       <div className="panel-parameter-list">
         {parameters.map((parameter, index) => {
           const id = parameterId(parameter, index);
@@ -148,7 +152,7 @@ export default function PanelParameterSelector({ test, selectedIds, onChange }) 
                 onChange={() => toggleParameter(id)}
               />
               <span>{parameter.name || parameter.label || `Parameter ${index + 1}`}</span>
-              {locked && <small className="panel-parameter-required"><LuLockKeyhole /> Required</small>}
+              {locked && <small className="panel-parameter-required"><LuLockKeyhole /> {parameter.bookingLock || 'Required'}</small>}
             </label>
           );
         })}

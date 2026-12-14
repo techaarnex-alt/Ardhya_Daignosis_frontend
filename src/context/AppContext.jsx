@@ -625,13 +625,19 @@ export function AppProvider({ children }) {
       };
     };
 
+    // Match the booking picker's embedded tests and panels.
+    const bookingGroups = testGroups.map((group) => ({
+      ...group,
+      tests: [...(group.tests || []), ...(group.panels || [])],
+    }));
+
     // 1. Resolve by bookableTestIds
     for (const testId of bookableTestIds) {
-      for (const group of testGroups) {
+      for (const group of bookingGroups) {
         const tests = Array.isArray(group.tests) ? group.tests : [];
         const match = tests.find((t) => t && String(t.id || t._id) === testId);
         if (match && typeof match === 'object') {
-          const key = (match.name || testId).toLowerCase();
+          const key = (match.name || match.investigation || testId).trim().toLowerCase();
           if (!seen.has(key)) {
             seen.add(key);
             resolvedTests.push({
@@ -651,11 +657,11 @@ export function AppProvider({ children }) {
       seen.add(cleanLower);
 
       let found = false;
-      for (const group of testGroups) {
+      for (const group of bookingGroups) {
         if (Array.isArray(group.tests)) {
           const matchedTest = group.tests.find((t) => {
             const tName = typeof t === 'string' ? t : t?.name || t?.investigation;
-            return String(tName || '').trim().toLowerCase() === cleanLower;
+            return typeof t === 'object' && String(tName || '').trim().toLowerCase() === cleanLower;
           });
           if (matchedTest && typeof matchedTest === 'object') {
             resolvedTests.push({
@@ -671,7 +677,7 @@ export function AppProvider({ children }) {
       }
 
       if (!found) {
-        const match = catalogue.find(
+        const match = [...catalogue, ...bookingTests].find(
           (t) => (t.name || t.investigation || '').trim().toLowerCase() === cleanLower
         );
         if (match) {
@@ -1041,6 +1047,7 @@ export function AppProvider({ children }) {
 
       backendReport = await api.createReport({
         patientId: patientIdentifier,
+        ...(form.has('cbcParameterIds') && { cbcParameterIds: JSON.parse(form.get('cbcParameterIds')) }),
         doctorId: backendDoctorId,
         feeOverride: inputFee > 0 ? inputFee : undefined,
         sampleType,
