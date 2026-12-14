@@ -286,7 +286,7 @@
 }
 
 @media print {
-  body * {
+  body:where(:has(.business-container)) * {
     visibility: hidden;
   }
 

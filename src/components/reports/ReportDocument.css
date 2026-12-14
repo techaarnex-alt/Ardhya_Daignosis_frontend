@@ -470,16 +470,13 @@
   font-size: 13px;
 }
 
-@page aradhya-report {
-  size: A4 portrait;
-  margin: 0;
-}
-
 @media print {
   html:has(.preview-container .report-stack),
   body:has(.preview-container .report-stack),
   body:has(.preview-container .report-stack) :is(#root, .app-shell, .workspace, .workspace-content, .workspace-main, .preview-container) {
     display: block !important;
+    min-height: 0 !important;
+    height: auto !important;
     box-sizing: border-box !important;
     width: 100% !important;
     max-width: none !important;
@@ -507,7 +504,6 @@
   }
 
   .preview-container .report-stack {
-    page: aradhya-report;
     box-sizing: border-box !important;
     margin: 0 auto !important;
     width: 100% !important;
@@ -520,20 +516,20 @@
   .preview-container .ar-report-page {
     width: 100% !important;
     max-width: 210mm !important;
-    height: 297mm !important;
+    /* Leave room for printer rounding at the A4 sheet boundary. */
+    height: 296mm !important;
+    break-inside: avoid;
     margin: 0 auto !important;
     border: 0;
     border-radius: 0;
     box-shadow: none !important;
-    page-break-after: always;
-    break-after: page;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
 
-  .ar-report-page:last-child {
-    page-break-after: auto;
-    break-after: auto;
+  .preview-container .ar-report-page + .ar-report-page {
+    page-break-before: always;
+    break-before: page;
   }
 
   .ar-report-table tr {
