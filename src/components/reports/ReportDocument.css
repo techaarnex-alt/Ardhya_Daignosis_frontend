@@ -345,6 +345,91 @@
   text-align: center;
 }
 
+/* Widal has a standalone seven-column table and does not inherit generic report table widths. */
+.widal-report-section {
+  margin-top: 10px;
+  font-family: Arial, sans-serif;
+}
+
+.widal-report-department {
+  margin: 8px 18% 6px;
+  padding: 4px;
+  border: 1px solid #578264;
+  border-radius: 3px;
+  background: #edf7f0;
+  color: #245d35;
+  font: 700 10.5px Arial, sans-serif;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.widal-report-title {
+  margin: 0 0 7px;
+  color: #245d35;
+  font: 700 11px Arial, sans-serif;
+  letter-spacing: 0.1em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.widal-report-table {
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  box-sizing: border-box;
+  color: #233f2b;
+  font: 400 10px Arial, sans-serif;
+}
+
+.widal-report-table *,
+.widal-report-table th,
+.widal-report-table td {
+  box-sizing: border-box;
+}
+
+.widal-report-table th,
+.widal-report-table td {
+  padding: 5px 3px;
+  border: 1px solid #d7e8db;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.widal-report-table thead th {
+  background: #e9f4ec;
+  color: #234f30;
+  font: 700 10px Arial, sans-serif;
+  letter-spacing: 0.025em;
+  text-align: center;
+}
+
+.widal-report-table tbody th {
+  color: #233f2b;
+  font: 700 11.5px Arial, sans-serif;
+  text-align: left;
+}
+
+.widal-report-table td {
+  text-align: center;
+}
+
+.widal-report-symbol {
+  color: #183d23;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.widal-report-result {
+  margin: 8px 0 0;
+  color: #245d35;
+  font: 700 11px Arial, sans-serif;
+  text-align: right;
+  text-transform: uppercase;
+}
+
 .ar-end {
   grid-column: 1 / -1;
   margin: 0 0 6px;

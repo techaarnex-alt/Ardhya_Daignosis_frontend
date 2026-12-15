@@ -302,11 +302,6 @@ export default function TestCatalogue() {
                 `/test-catalogue/${encodeURIComponent(test.category || route.category)}/${encodeURIComponent(test.id || test._id)}`
               )
             }
-            onEditTest={(test) =>
-              navigateTo(
-                `/test-catalogue/${encodeURIComponent(test.category || route.category)}/${encodeURIComponent(test.id || test._id)}/edit`
-              )
-            }
             onDeleteTest={handleDeleteTest}
             onMoveUp={(index) => handleMoveTest(index, -1)}
             onMoveDown={(index) => handleMoveTest(index, 1)}

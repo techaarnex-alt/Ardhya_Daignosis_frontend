@@ -2,6 +2,7 @@ import CalculationInputs from './subcomponents/CalculationInputs';
 import { api } from '../../api';
 import DynamicResultInput from './subcomponents/DynamicResultInput';
 import FormulaTooltip from './subcomponents/FormulaTooltip';
+import WidalResultMatrix from './WidalResultMatrix';
 import { useCalculationPreview } from './useCalculationPreview';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
@@ -13,6 +14,7 @@ import {
 import { patientName, date, sortTestsByCatalogueOrder } from '../../utils/helpers';
 import { getReferenceRangeSelection, getResultFlag, normalizeBinaryResult } from '../../utils/referenceRange';
 import { reportItemPayload } from '../../utils/reportRows';
+import { encodeWidalValue, findWidalPanels, getWidalPanelState, isWidalPanelComplete } from '../../utils/widal';
 import { useApp } from '../../context/AppContext';
 
 // Only these qualitative investigations are recorded from a fixed list.
@@ -86,6 +88,20 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
     });
     return initial;
   });
+
+  const widalPanels = useMemo(() => findWidalPanels(orderedRows), [orderedRows]);
+  const [widalValues, setWidalValues] = useState(() => Object.fromEntries(
+    findWidalPanels(report.tests).map((panel) => [panel.key, getWidalPanelState(panel)])
+  ));
+  const widalPanelByRowKey = useMemo(() => {
+    const byRowKey = new Map();
+    for (const panel of widalPanels) {
+      for (const entry of panel.rowsByLabel.values()) {
+        byRowKey.set(entry.row.reportItemId || entry.row.name, { panel, label: entry.definition.label });
+      }
+    }
+    return byRowKey;
+  }, [widalPanels]);
 
   const [draftVersion, setDraftVersion] = useState(report.version);
   const [draftMessage, setDraftMessage] = useState('');
@@ -209,6 +225,16 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
 
   const observations = () => orderedRows.map((test) => {
       const key = test.reportItemId || test.name;
+      const widalEntry = widalPanelByRowKey.get(key);
+      if (widalEntry) {
+        const state = widalValues[widalEntry.panel.key] || getWidalPanelState(widalEntry.panel);
+        return {
+          ...test,
+          value: encodeWidalValue(state.rows[widalEntry.label], state.interpretation),
+          optionIds: undefined,
+          remark: test.remark || '',
+        };
+      }
       const vals = valuesMap[key] || {};
       const reference = normalizeBinaryResult(test.range);
       const binaryLabels = ['reactive', 'non-reactive'].includes(reference) ? ['non-reactive', 'reactive'] : ['negative', 'positive'];
@@ -231,6 +257,13 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
     });
   const handleSubmit = (event) => {
     event.preventDefault();
+    const incompleteWidal = widalPanels.some((panel) =>
+      !isWidalPanelComplete(widalValues[panel.key] || getWidalPanelState(panel))
+    );
+    if (incompleteWidal) {
+      setDraftMessage('Complete every Widal dilution and select RESULT before finalising.');
+      return;
+    }
     onFinalise({ ...report, version: draftVersion, tests: observations() }, event);
   };
   const attemptedFormulaLoad = useRef(false);
@@ -372,6 +405,39 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
           <tbody>
             {orderedRows.map((test, index) => {
               const rowKey = test.reportItemId || test.name;
+              const widalEntry = widalPanelByRowKey.get(rowKey);
+              if (widalEntry) {
+                const firstRow = widalEntry.panel.rowsByLabel.values().next().value.row;
+                if ((firstRow.reportItemId || firstRow.name) !== rowKey) return null;
+                const state = widalValues[widalEntry.panel.key] || getWidalPanelState(widalEntry.panel);
+                return (
+                  <tr key={widalEntry.panel.key} className="widal-result-row">
+                    <td colSpan="7" className="widal-result-cell">
+                      {[...widalEntry.panel.rowsByLabel.values()].map(({ row }) => {
+                        const key = row.reportItemId || row.name;
+                        return <input key={key} type="hidden" name={`${row.name}-remark`} value={valuesMap[key]?.remark ?? row.remark ?? ''} readOnly />;
+                      })}
+                      <WidalResultMatrix
+                        state={state}
+                        onDilutionChange={(label, dilution, value) => setWidalValues((previous) => ({
+                          ...previous,
+                          [widalEntry.panel.key]: {
+                            ...state,
+                            rows: {
+                              ...state.rows,
+                              [label]: { ...state.rows[label], [dilution]: value },
+                            },
+                          },
+                        }))}
+                        onInterpretationChange={(interpretation) => setWidalValues((previous) => ({
+                          ...previous,
+                          [widalEntry.panel.key]: { ...state, interpretation },
+                        }))}
+                      />
+                    </td>
+                  </tr>
+                );
+              }
               const currentVals = valuesMap[rowKey] || {
                 value: test.value || '',
                 remark: test.remark || '',

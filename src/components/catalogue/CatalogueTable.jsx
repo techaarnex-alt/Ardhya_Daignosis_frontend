@@ -3,7 +3,6 @@ import {
   LuSearch,
   LuX,
   LuEye,
-  LuPencil,
   LuArrowUp,
   LuArrowDown,
   LuGripVertical,
@@ -27,7 +26,6 @@ export default function CatalogueTable({
   onPageChange,
   totalPages = 1,
   onViewTest,
-  onEditTest,
   onDeleteTest,
   onMoveUp,
   onMoveDown,
@@ -151,13 +149,14 @@ export default function CatalogueTable({
               <th className="col-type">Type</th>
               <th className="col-params">Parameters</th>
               <th className="col-status">Status</th>
+              <th className="col-rate" title="Rate">₹</th>
               <th className="col-actions">Actions</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan="8" className="catalogue-loading-cell">
+                <td colSpan="9" className="catalogue-loading-cell">
                   <div className="catalogue-spinner" />
                   <p>Loading catalogue tests...</p>
                 </td>
@@ -214,9 +213,6 @@ export default function CatalogueTable({
                         {test.code && (
                           <span className="test-code-tag">{test.code}</span>
                         )}
-                        {test.rate > 0 && (
-                          <span className="test-rate-tag">₹{test.rate}</span>
-                        )}
                       </div>
                     </td>
 
@@ -242,6 +238,10 @@ export default function CatalogueTable({
                       {getStatusBadge(test.status)}
                     </td>
 
+                    <td className="col-rate">
+                      {test.rate > 0 ? <span className="test-rate-tag">₹{test.rate}</span> : '—'}
+                    </td>
+
                     <td className="col-actions">
                       <div className="catalogue-row-actions">
                         <button
@@ -251,14 +251,6 @@ export default function CatalogueTable({
                           title="View test details"
                         >
                           <LuEye /> View
-                        </button>
-                        <button
-                          type="button"
-                          className="cat-action-btn edit"
-                          onClick={() => onEditTest(test)}
-                          title="Edit test"
-                        >
-                          <LuPencil /> Edit
                         </button>
                         {onDeleteTest && (
                           <button
@@ -277,7 +269,7 @@ export default function CatalogueTable({
               })
             ) : (
               <tr>
-                <td colSpan="8" className="catalogue-no-results">
+                <td colSpan="9" className="catalogue-no-results">
                   <div>
                     <p>
                       No tests found in <b>{category}</b>

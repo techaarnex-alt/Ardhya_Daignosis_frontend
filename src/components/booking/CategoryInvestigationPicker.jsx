@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import TestCategoryIcon from '../common/TestCategoryIcon';
 import PanelParameterSelector, { defaultSelectedParameterIds, isMultiParameterTest } from './PanelParameterSelector';
+import { useApp } from '../../context/AppContext';
+import { getBookingVisibilityScopeId } from '../../utils/reportVisibility';
 import './CategoryInvestigationPicker.css';
 
 export default function CategoryInvestigationPicker({
@@ -10,6 +12,7 @@ export default function CategoryInvestigationPicker({
   loadingGroups = false,
   onSelectionChange,
 }) {
+  const { currentUser, labProfile } = useApp();
   const testGroupsList = useMemo(() => testGroups.map((group) => group.rawGroup || group), [testGroups]);
   const testsLookupMap = useMemo(() => {
     const byName = new Map();
@@ -25,10 +28,16 @@ export default function CategoryInvestigationPicker({
   const [selectedTests, setSelectedTests] = useState([]);
   const [parameterSelections, setParameterSelections] = useState({});
   const [activeIndex, setActiveIndex] = useState(-1);
+  const bookingVisibilityScopeId = useRef(getBookingVisibilityScopeId()).current;
 
   const containerRef = useRef(null);
   const inputRef = useRef(null);
   const dropdownItemsRef = useRef(null);
+  const visibilityScope = useMemo(() => ({
+    userId: currentUser?._id || currentUser?.id || '',
+    laboratoryId: labProfile?.id || currentUser?.laboratory?._id || currentUser?.laboratory?.id || '',
+    recordId: bookingVisibilityScopeId,
+  }), [bookingVisibilityScopeId, currentUser, labProfile?.id]);
 
   // Ensure 'All' category is selected once groups are loaded
   useEffect(() => {
@@ -556,6 +565,7 @@ export default function CategoryInvestigationPicker({
                   test={test}
                   selectedIds={parameterSelections[test.id] || defaultSelectedParameterIds(test)}
                   onChange={(selectedIds) => setParameterSelections((current) => ({ ...current, [test.id]: selectedIds }))}
+                  visibilityScope={visibilityScope}
                 />
               )}
             </React.Fragment>
@@ -707,6 +717,7 @@ export default function CategoryInvestigationPicker({
         name="feeOverride"
         value={selectedTests.reduce((sum, t) => sum + Number(t.rate || 0), 0)}
       />
+      <input type="hidden" name="parameterVisibilityBookingScope" value={bookingVisibilityScopeId} />
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { subscribeToSession } from '../apiClient';
 import { EMPTY_LAB_PROFILE } from '../constants';
 import { normalizeReportItems, reportItemPayload } from '../utils/reportRows';
 import { createReportPdf, waitForReportPages } from '../utils/reportPdf';
+import { clearBookingVisibilityScopeId, transferBookingVisibilityPreferences } from '../utils/reportVisibility';
 import { useReportReadyNotifications } from './useReportReadyNotifications';
 import {
   normaliseDoctor,
@@ -769,6 +770,16 @@ export function AppProvider({ children }) {
     const patient = mapBackendPatient(backendResult.patient);
     const report = backendResult.report ? mapBackendReport(backendResult.report) : null;
 
+    if (report) {
+      transferBookingVisibilityPreferences({
+        userId: currentUser?._id || currentUser?.id,
+        laboratoryId: labProfile?.id || currentUser?.laboratory?._id || currentUser?.laboratory?.id,
+        bookingScopeId: String(form.get('parameterVisibilityBookingScope') || ''),
+        report,
+      });
+      clearBookingVisibilityScopeId(String(form.get('parameterVisibilityBookingScope') || ''));
+    }
+
     setData((current) => ({
       ...current,
       patients: [patient, ...current.patients],
@@ -1064,6 +1075,13 @@ export function AppProvider({ children }) {
     }
 
     const report = mapBackendReport(backendReport);
+    transferBookingVisibilityPreferences({
+      userId: currentUser?._id || currentUser?.id,
+      laboratoryId: labProfile?.id || currentUser?.laboratory?._id || currentUser?.laboratory?.id,
+      bookingScopeId: String(form.get('parameterVisibilityBookingScope') || ''),
+      report,
+    });
+    clearBookingVisibilityScopeId(String(form.get('parameterVisibilityBookingScope') || ''));
     setData((current) => ({ ...current, reports: [report, ...current.reports] }));
     setSelectedId(report.id);
     setBookingPickerKey((key) => key + 1);

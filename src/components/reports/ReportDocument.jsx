@@ -3,6 +3,8 @@ import { patientName, dateFromRecord } from '../../utils/helpers';
 import { planReportPages, splitReportPage } from '../../utils/reportPagination';
 import { getReferenceRangeSelection, getResultFlag, normalizeBinaryResult } from '../../utils/referenceRange';
 import { DoctorSignature, LetterheadLogo } from '../common/Icons';
+import WidalReportSection from './WidalReportSection';
+import { findWidalPanels } from '../../utils/widal';
 import './ReportDocument.css';
 
 const reportDateFormat = new Intl.DateTimeFormat('en-GB', {
@@ -52,9 +54,9 @@ export default function ReportDocument({
     if (!stackRef.current || measured?.ready) return;
     const sheets = Array.from(stackRef.current.querySelectorAll('.ar-report-page'));
     const overflowingPages = sheets.flatMap((sheet, index) => {
-      const table = sheet.querySelector('.ar-report-table');
+      const table = sheet.querySelector('.ar-report-table, .widal-report-table');
       const signature = sheet.querySelector('.ar-sign');
-      if (!table) return [];
+      if (!table || table.classList.contains('widal-report-table')) return [];
       const pageStyle = getComputedStyle(sheet);
       const pageBottom = sheet.getBoundingClientRect().bottom
         - parseFloat(pageStyle.paddingBottom) - parseFloat(pageStyle.borderBottomWidth);
@@ -116,6 +118,7 @@ export default function ReportDocument({
         const lastInPanel = pages[index + 1]?.sectionIndex !== chunk.sectionIndex;
         const continued = index > 0 && pages[index - 1].sectionIndex === chunk.sectionIndex;
         const heading = chunk.title + (continued ? ' (Continued)' : '');
+        const widalPanel = findWidalPanels(chunk.rows.map(({ row }) => row))[0];
         return (
           <article key={index} className="ar-report-page">
             <div className="ar-report-watermark" aria-hidden="true" />
@@ -174,6 +177,8 @@ export default function ReportDocument({
                   </p>
                 </div>
               </section>
+              {widalPanel ? <WidalReportSection panel={widalPanel} /> : <>
+              <div className="ar-department">{String(heading).toUpperCase()}</div>
               <table className="ar-report-table">
                 <thead>
                   <tr>
@@ -188,11 +193,6 @@ export default function ReportDocument({
                   </tr>
                 </thead>
                 <tbody>
-                  <tr className="ar-department-row">
-                    <td colSpan="4">
-                      <div className="ar-department">{String(heading).toUpperCase()}</div>
-                    </td>
-                  </tr>
                   {chunk.rows.map(({ row: test, key, continuation }) => {
                     // New draft reports save the resolved range snapshot. Final
                     // reports are therefore rendered from that snapshot rather
@@ -245,6 +245,7 @@ export default function ReportDocument({
                   })}
                 </tbody>
               </table>
+              </>}
             </div>
             <footer className="ar-sign">
               {lastInPanel && <div className="ar-end">End of Report</div>}

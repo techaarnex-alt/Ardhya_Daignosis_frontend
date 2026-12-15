@@ -114,6 +114,111 @@
   border-color: #e2f0e6;
 }
 
+.widal-result-cell {
+  padding: 12px !important;
+  background: #fbfefb;
+}
+
+.widal-result-entry {
+  width: 100%;
+}
+
+.widal-result-entry h3 {
+  margin: 0 0 10px;
+  color: #245d35;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.widal-result-matrix {
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  box-sizing: border-box;
+}
+
+.widal-result-matrix col:first-child {
+  width: 34% !important;
+}
+
+.widal-result-matrix col:not(:first-child) {
+  width: 11% !important;
+}
+
+/* Keep the parent Result Entry table's nth-child widths out of this nested table. */
+.result-table .widal-result-matrix th:nth-child(n),
+.result-table .widal-result-matrix td:nth-child(n) {
+  width: auto;
+}
+
+.widal-result-matrix tr > :first-child {
+  width: 34% !important;
+}
+
+.widal-result-matrix tr > :nth-child(n + 2) {
+  width: 11% !important;
+}
+
+.widal-result-matrix th,
+.widal-result-matrix td {
+  box-sizing: border-box;
+  padding: 7px 5px;
+  border: 1px solid #d9ebde;
+}
+
+.widal-result-matrix thead th {
+  background: #e9f4ec;
+  color: #234f30;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.widal-result-matrix th:first-child {
+  text-align: left;
+}
+
+.widal-result-matrix tbody th {
+  color: #233f2b;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.widal-result-matrix td {
+  text-align: center;
+}
+
+.widal-result-matrix select {
+  width: 100% !important;
+  min-width: 0;
+  padding: 5px 3px;
+  border: 1px solid #b9d8c1;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #104921;
+  font-size: 12px;
+  box-sizing: border-box;
+}
+
+.widal-final-result {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+  color: #245d35;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.widal-final-result select {
+  min-width: 150px;
+  padding: 6px 8px;
+}
+
 .result-form footer {
   margin-top: 18px;
   padding-top: 14px;

@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef } from 'react';
-import { LuLockKeyhole } from 'react-icons/lu';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { LuEye, LuEyeOff, LuLockKeyhole } from 'react-icons/lu';
+import { getHiddenParameterIds, setParameterVisibility } from '../../utils/reportVisibility';
 
 const parameterId = (parameter, index) => String(
   parameter?.id || parameter?._id || parameter?.parameterDefId || parameter?.testId || `parameter-${index}`
@@ -86,8 +87,14 @@ export function resolvePanelParameterSelection(test, requestedIds) {
   return { selectedIds: [...selected], lockedIds: locked, dependenciesUnavailable };
 }
 
-export default function PanelParameterSelector({ test, selectedIds, onChange }) {
+const isWidalPanel = (test) => /\bwidal\b/i.test(String(test?.name || test?.bookingLabel || ''));
+
+export default function PanelParameterSelector({ test, selectedIds, onChange, visibilityScope }) {
   const parameters = test?.parameters || [];
+  const panelId = String(test?.id || test?._id || test?.backendId || '');
+  const [hiddenParameterIds, setHiddenParameterIds] = useState(
+    () => getHiddenParameterIds(visibilityScope, panelId)
+  );
   const selection = useMemo(
     () => resolvePanelParameterSelection(test, selectedIds),
     [test, selectedIds]
@@ -109,6 +116,10 @@ export default function PanelParameterSelector({ test, selectedIds, onChange }) 
     if (selectAllRef.current) selectAllRef.current.indeterminate = !allSelected && someSelectableSelected;
   }, [allSelected, someSelectableSelected]);
 
+  useEffect(() => {
+    setHiddenParameterIds(getHiddenParameterIds(visibilityScope, panelId));
+  }, [visibilityScope?.userId, visibilityScope?.laboratoryId, visibilityScope?.recordId, panelId]);
+
   const toggleParameter = (id) => {
     if (selection.lockedIds.has(id)) return;
     const next = new Set(selection.selectedIds);
@@ -122,6 +133,17 @@ export default function PanelParameterSelector({ test, selectedIds, onChange }) 
     if (allSelected) selectableIds.forEach((id) => next.delete(id));
     else parameters.forEach((parameter, index) => next.add(parameterId(parameter, index)));
     onChange([...next]);
+  };
+
+  const toggleReportVisibility = (id) => {
+    const visible = hiddenParameterIds.has(id);
+    setParameterVisibility(visibilityScope, panelId, id, visible);
+    setHiddenParameterIds((current) => {
+      const next = new Set(current);
+      if (visible) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   };
 
   return (
@@ -143,23 +165,39 @@ export default function PanelParameterSelector({ test, selectedIds, onChange }) 
         {parameters.map((parameter, index) => {
           const id = parameterId(parameter, index);
           const locked = selection.lockedIds.has(id);
+          const hidden = hiddenParameterIds.has(id);
           return (
-            <label key={id} className={`panel-parameter-option ${locked ? 'is-required' : ''}`}>
-              <input
-                type="checkbox"
-                checked={selection.selectedIds.includes(id)}
-                disabled={locked}
-                onChange={() => toggleParameter(id)}
-              />
-              <span>{parameter.name || parameter.label || `Parameter ${index + 1}`}</span>
-              {locked && <small className="panel-parameter-required"><LuLockKeyhole /> {parameter.bookingLock || 'Required'}</small>}
-            </label>
+            <div key={id} className={`panel-parameter-option ${locked ? 'is-required' : ''}`}>
+              <label className="panel-parameter-selection">
+                <input
+                  type="checkbox"
+                  checked={selection.selectedIds.includes(id)}
+                  disabled={locked}
+                  onChange={() => toggleParameter(id)}
+                />
+                <span>{parameter.name || parameter.label || `Parameter ${index + 1}`}</span>
+                {locked && <small className="panel-parameter-required"><LuLockKeyhole /> {parameter.bookingLock || 'Required'}</small>}
+              </label>
+              {!isWidalPanel(test) && (
+                <button
+                  type="button"
+                  className={`panel-parameter-visibility ${hidden ? 'is-hidden' : ''}`}
+                  onClick={() => toggleReportVisibility(id)}
+                  title={hidden ? 'Show this parameter in this browser\'s report output' : 'Hide this parameter from this browser\'s report output'}
+                  aria-label={hidden ? `Show ${parameter.name || parameter.label || `parameter ${index + 1}`} in report` : `Hide ${parameter.name || parameter.label || `parameter ${index + 1}`} from report`}
+                >
+                  {hidden ? <LuEyeOff /> : <LuEye />}
+                  <span>{hidden ? 'Show' : 'Hide'}</span>
+                </button>
+              )}
+            </div>
           );
         })}
       </div>
       {selection.dependenciesUnavailable && (
         <small className="panel-parameter-safety-note">Formula dependency details are unavailable; all parameters remain selected.</small>
       )}
+      {!isWidalPanel(test) && <small className="panel-parameter-visibility-note">Report visibility is saved only in this browser.</small>}
     </section>
   );
 }
