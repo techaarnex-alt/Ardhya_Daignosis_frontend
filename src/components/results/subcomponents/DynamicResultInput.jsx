@@ -1,18 +1,19 @@
 import React from 'react';
 
-export default function DynamicResultInput({ test, value, optionIds = [], onValue, onOptions }) {
+export default function DynamicResultInput({ test, allowPartial = false, value, optionIds = [], onValue, onOptions }) {
   const control = test.resultConfig?.control;
-  const required = !test.optional;
+  const required = !allowPartial && (!test.optional || Boolean(test.resultConfig?.required));
   const options = test.resultConfig?.options?.filter((item) => item.isActive) || [];
   const label = test.name + ' result';
   if (control === 'calculated' || test.formulaSnapshot) {
-    return <input aria-label={label} readOnly value={value || ''} className="!border-orange-400" />;
+    return <input aria-label={label} readOnly value={value ?? ''} className="!border-orange-400" />;
   }
   if (control === 'radio') return <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
     {options.map((item) => <label key={item.id}>
       <input type="radio" name={test.reportItemId} required={required} checked={optionIds.includes(item.id)}
         onChange={() => onOptions([item.id])} /> {item.label}
     </label>)}
+    {optionIds.length > 0 && <button type="button" onClick={() => onOptions([])}>Clear</button>}
   </div>;
   if (control === 'select' || control === 'multi-select') {
     const multiple = control === 'multi-select';

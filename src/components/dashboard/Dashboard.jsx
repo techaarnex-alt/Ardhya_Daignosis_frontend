@@ -1,8 +1,57 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { MdNotificationsActive } from 'react-icons/md';
 import { useApp } from '../../context/AppContext';
 import { patientName } from '../../utils/helpers';
 import './Dashboard.css';
+
+export function RevenueAmount({ amount }) {
+  const containerRef = useRef(null);
+  const amountRef = useRef(null);
+  const formatted = '₹' + (amount ?? 0).toLocaleString('en-IN');
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    const text = amountRef.current;
+    let lastWidth;
+    let active = true;
+    const fit = () => {
+      if (!active) return;
+      const availableWidth = container.getBoundingClientRect().width;
+      lastWidth = availableWidth;
+      if (availableWidth <= 1) return;
+
+      text.style.fontSize = '';
+      let scale = 1;
+      let textWidth = text.getBoundingClientRect().width;
+      for (let attempt = 0; attempt < 3 && textWidth > availableWidth; attempt++) {
+        scale *= (availableWidth - 1) / textWidth;
+        text.style.fontSize = `${scale}em`;
+        textWidth = text.getBoundingClientRect().width;
+      }
+    };
+    fit();
+    const observer = new ResizeObserver(() => {
+      // Ignore height changes caused by fitting the text itself.
+      if (container.getBoundingClientRect().width !== lastWidth) fit();
+    });
+    observer.observe(container);
+    window.addEventListener('resize', fit);
+    document.fonts.ready.then(fit);
+    document.fonts.addEventListener('loadingdone', fit);
+    return () => {
+      active = false;
+      observer.disconnect();
+      window.removeEventListener('resize', fit);
+      document.fonts.removeEventListener('loadingdone', fit);
+    };
+  }, [formatted]);
+
+  return (
+    <b ref={containerRef} className="metric-number revenue-amount">
+      <span ref={amountRef}>{formatted}</span>
+    </b>
+  );
+}
 
 export default function Dashboard() {
   const {
@@ -161,7 +210,7 @@ export default function Dashboard() {
           title="View today's revenue report"
         >
           <span className="metric-label">Today's Revenue</span>
-          <b className="metric-number">₹{(todayRevenue || 0).toLocaleString('en-IN')}</b>
+          <RevenueAmount amount={todayRevenue} />
           <span className="metric-sub">Today Revenue Report</span>
         </article>
       </section>

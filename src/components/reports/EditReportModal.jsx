@@ -1,3 +1,4 @@
+import { usePartialReport } from '../results/PartialReport';
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { patientName } from '../../utils/helpers';
@@ -23,11 +24,15 @@ export default function EditReportModal({ report, patient, isOpen, onClose, onSa
     tests: [],
   });
 
+  const partial = usePartialReport();
+  const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (report) {
+      partial.setEnabled(false);
+      setReason('');
       setFormData({
         status: report.status || 'Final',
         sampleType: report.sampleType || 'Blood',
@@ -35,6 +40,7 @@ export default function EditReportModal({ report, patient, isOpen, onClose, onSa
         collectedOn: report.collectedOn || '',
         fee: report.fee !== undefined ? report.fee : 0,
         tests: (report.tests || []).map((t) => ({
+          parentPanelName: report.bookedServices?.find((service) => service.serviceId === t.bookedServiceId)?.name || t.parentPanelName,
           name: t.name || '',
           value: String(t.value ?? ''),
           optionIds: (t.selectedOptions || []).map((option) => option.id),
@@ -42,7 +48,7 @@ export default function EditReportModal({ report, patient, isOpen, onClose, onSa
           range: t.range || '',
           remark: t.remark || '',
           reportItemId: t.reportItemId || '',
-          resultConfig: t.resultConfig,
+          resultConfig: t.resultConfig ?? (t.testType === 'document' || t.inputType === 'multiline' ? { control: 'textarea' } : undefined),
           formulaSnapshot: t.formulaSnapshot,
         })),
       });
@@ -52,13 +58,13 @@ export default function EditReportModal({ report, patient, isOpen, onClose, onSa
 
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape' && isOpen && !submitting) {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, submitting]);
 
   if (!isOpen || !report) return null;
 
@@ -81,7 +87,7 @@ export default function EditReportModal({ report, patient, isOpen, onClose, onSa
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    if (!canSave) return;
+    if (!canSave || submitting) return;
 
     setSubmitting(true);
     try {
@@ -100,14 +106,16 @@ export default function EditReportModal({ report, patient, isOpen, onClose, onSa
         }
         return Object.keys(changes).length ? [{ reportItemId: test.reportItemId, ...changes }] : [];
       }) : [];
+      const submission = finalized ? await partial.prepareSubmission(report, items) : { items };
+      if (!submission) return;
       await updateReport(report.backendId || report.id, {
         sampleType: formData.sampleType,
         reportedOn: formData.reportedOn.trim(),
         collectedOn: formData.collectedOn.trim(),
-        fee: Number(formData.fee),
+        ...(Number(formData.fee) !== Number(report.fee ?? 0) && { fee: Number(formData.fee) }),
         expectedVersion: report.version ?? (finalized ? 1 : undefined),
-        ...(finalized ? { amendFinalized: true } : {}),
-        ...(items.length ? { items } : {}),
+        ...submission,
+        ...(finalized ? { amendFinalized: true, amendmentReason: reason.trim() } : {}),
       });
       onSaved?.();
       onClose();
@@ -235,11 +243,11 @@ export default function EditReportModal({ report, patient, isOpen, onClose, onSa
                   {formData.tests.map((test, index) => (
                     <tr key={test.reportItemId || index}>
                       <td>
-                        <b>{test.name}</b>
+                        <b>{test.name}</b><div>{test.parentPanelName}</div>
                       </td>
                       <td>
                         {canEditResults && (test.resultConfig || test.formulaSnapshot) ? (
-                          <DynamicResultInput test={{ ...test, optional: true }} value={test.value}
+                          <DynamicResultInput allowPartial test={test} value={test.value}
                             optionIds={test.optionIds}
                             onValue={(value) => handleTestValueChange(index, 'value', value)}
                             onOptions={(ids) => handleTestValueChange(index, 'optionIds', ids)} />
@@ -290,7 +298,12 @@ export default function EditReportModal({ report, patient, isOpen, onClose, onSa
             </div>
           </fieldset>
 
+          {finalized && canSave && <label>
+            <span>Amendment reason <span aria-hidden="true" style={{ color: '#dc2626', fontWeight: 700 }}>*</span></span>
+            <input required minLength={5} maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} />
+          </label>}
           <footer className="modal-actions">
+            {finalized && canSave && partial.controls(submitting)}
             <button
               type="button"
               className="secondary"

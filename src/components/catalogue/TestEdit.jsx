@@ -329,7 +329,7 @@ export default function TestEdit({
 
       {error && <div className="catalogue-error-banner">{error}</div>}
 
-      <form className="catalogue-edit-form" onSubmit={handleSubmit}>
+      <form id="catalogue-test-form" className="catalogue-edit-form" onSubmit={handleSubmit}>
         {/* Basic Details Panel */}
         <div className="catalogue-details-panel">
           <h2 className="section-title">Test Information</h2>
@@ -684,17 +684,22 @@ export default function TestEdit({
           )}
         </div>
 
-        {/* Footer actions */}
-        <div className="catalogue-form-actions mt-6">
-          <button type="button" className="cat-btn-secondary" onClick={onBack}>
-            Cancel
-          </button>
-          <button type="submit" className="cat-btn-primary" disabled={saving}>
-            <LuSave /> {saving ? 'Saving...' : (isNew ? 'Create Test' : 'Save Changes')}
-          </button>
-        </div>
       </form>
-      {testId && <ParameterConfigPanel testId={testId} parameters={formData.parameters} editable />}
+
+      {testId && (
+        <div className="catalogue-details-panel">
+          <ParameterConfigPanel testId={testId} parameters={formData.parameters} editable />
+        </div>
+      )}
+
+      <div className="catalogue-form-actions mt-6">
+        <button type="button" className="cat-btn-secondary" onClick={onBack}>
+          Cancel
+        </button>
+        <button type="submit" form="catalogue-test-form" className="cat-btn-primary" disabled={saving}>
+          <LuSave /> {saving ? 'Saving...' : (isNew ? 'Create Test' : 'Save Changes')}
+        </button>
+      </div>
 
       {/* Add Parameter Modal */}
       {showAddParamModal && (

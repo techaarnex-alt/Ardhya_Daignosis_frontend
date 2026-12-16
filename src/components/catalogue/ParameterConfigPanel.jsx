@@ -72,22 +72,33 @@ export default function ParameterConfigPanel({ testId, parameters = [], editable
     finally { setBusy(false); }
   };
   return (
-    <section id="parameter-result-config" className="grid gap-3 border-t p-4">
-      <h3 className="font-semibold">Parameter result configuration</h3>
-      <select aria-label="Parameter" value={parameterId} disabled={busy} onChange={(event) => setSelected(event.target.value)}>
-        {rows.map((row) => <option key={row.id || row._id} value={row.id || row._id}>{row.name}{row.unit ? ' (' + row.unit + ')' : ''}</option>)}
-      </select>
-      {!editable && <div>
-        {stored?.approved?.result ? controls[stored.approved.result.control] : 'Legacy result configuration'}
-        {stored?.approved?.result?.options.filter((item) => item.isActive).map((item) => <div key={item.id}>{item.label}</div>)}
+    <section id="parameter-result-config" className="catalogue-result-config">
+      <h2 className="section-title">Parameter result configuration</h2>
+      <div className="config-fields">
+        <label className="field-label">Parameter
+          <select aria-label="Parameter" value={parameterId} disabled={busy} onChange={(event) => setSelected(event.target.value)}>
+            {rows.map((row) => <option key={row.id || row._id} value={row.id || row._id}>{row.name}{row.unit ? ' (' + row.unit + ')' : ''}</option>)}
+          </select>
+        </label>
+        {editable && result && <>
+          <label className="field-label">Result type
+            <select value={result.control} onChange={(event) => {
+              setResult({ ...result, control: event.target.value });
+              if (event.target.value !== 'calculated') setAssignment(null);
+            }}>{Object.entries(controls).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+          </label>
+          <label className="config-required field-label">
+            <input type="checkbox" checked={result.required} onChange={(event) => setResult({ ...result, required: event.target.checked })} />
+            Required
+          </label>
+        </>}
+      </div>
+      {(!editable || result) && <div className="config-summary">
+        {stored?.approved?.result ? 'Approved result type: ' + controls[stored.approved.result.control] : 'Legacy result configuration'}
+        {stored?.approved?.result?.options?.filter((item) => item.isActive).map((item) => <div key={item.id}>{item.label}</div>)}
         {stored?.approved?.formula && <p>Approved formula version {stored.approved.formula.version}</p>}
       </div>}
       {editable && result && <>
-        <label>Result type <select value={result.control} onChange={(event) => {
-          setResult({ ...result, control: event.target.value });
-          if (event.target.value !== 'calculated') setAssignment(null);
-        }}>{Object.entries(controls).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <label><input type="checkbox" checked={result.required} onChange={(event) => setResult({ ...result, required: event.target.checked })} /> Required</label>
         {['select', 'radio', 'multi-select'].includes(result.control) &&
           <ResultOptionsManager options={result.options} onChange={(options) => setResult({ ...result, options })} />}
         {suggestion && !assignment && <button type="button" disabled={Boolean(suggestion.blockedReason)} onClick={() => {
@@ -132,7 +143,7 @@ export default function ParameterConfigPanel({ testId, parameters = [], editable
             </div>;
           })}
         </>}
-        <div className="flex gap-2">
+        <div className="config-actions">
           <button type="button" disabled={busy} onClick={() => save()}>Save configuration draft</button>
           {!canApprove && <p>An administrator or pathologist must approve the saved configuration.</p>}
           {canApprove && <button type="button" disabled={busy || !stored} onClick={() => save(true)}>Approve saved configuration</button>}

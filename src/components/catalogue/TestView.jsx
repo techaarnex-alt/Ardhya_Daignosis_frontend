@@ -1,4 +1,3 @@
-import ParameterConfigPanel from './ParameterConfigPanel';
 import React, { useEffect, useState } from 'react';
 import { api } from '../../api';
 import { parameterDragHandle, parameterDropHandlers, reorderParameters } from './parameterOrder';
@@ -107,7 +106,6 @@ export default function TestView({
 
   return (
     <div className="catalogue-view-container">
-      <ParameterConfigPanel testId={testId} parameters={test?.parameters} />
       {/* View Header */}
       <div className="catalogue-view-header">
         <div className="view-header-left">

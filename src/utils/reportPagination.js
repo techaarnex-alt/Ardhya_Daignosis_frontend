@@ -1,5 +1,14 @@
 const id = (value) => String(value?.$oid ?? value ?? '');
 
+export function visibleResults(report) {
+  const rows = report.tests || [];
+  // Legacy finals retain their approved layout.
+  if (report.status !== 'Final' || !Array.isArray(report.finalResultIds)) return rows;
+  const included = new Set(report.finalResultIds.map(id));
+  return rows.filter((row) => included.has(id(row.reportItemId ?? row._id)) &&
+    [row.value].flat().some((value) => String(value ?? '').trim()));
+}
+
 export function groupReportRows(report) {
   const sections = (report.bookedServices || []).filter((service) => id(service.serviceId)).map((service) => ({
     id: id(service.serviceId), title: service.name || 'Investigation', service, rows: [],
@@ -7,7 +16,7 @@ export function groupReportRows(report) {
   const byService = new Map(sections.map((section) => [section.id, section]));
   const unresolved = { id: null, title: 'Investigation', rows: [] };
   const legacyPanels = new Map();
-  (report.tests || []).forEach((row, index) => {
+  visibleResults(report).forEach((row, index) => {
     let section = byService.get(id(row.bookedServiceId));
     if (!section && !id(row.bookedServiceId) && id(row.bookableTestId) && id(row.parameterDefId)) {
       const matches = sections.filter(({ service }) => id(service.bookableTestId) === id(row.bookableTestId) &&
@@ -38,7 +47,10 @@ export function groupReportRows(report) {
 
 export function planReportPages(report) {
   const pages = groupReportRows(report).map((section, sectionIndex) => ({
-    sectionIndex, title: section.title, rows: section.rows,
+    sectionIndex,
+    title: report.status === 'Final' && !Array.isArray(report.finalResultIds) ? section.title
+      : [...new Set([section.service?.categoryName || section.rows[0]?.row.category, section.title].filter(Boolean))].join(' : '),
+    rows: section.rows,
   }));
   return pages.length ? pages : [{ sectionIndex: 0, title: 'Investigation', rows: [] }];
 }

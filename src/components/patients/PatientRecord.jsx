@@ -61,6 +61,8 @@ export default function PatientRecord() {
             patientBackendId: recordPatient.backendId,
             patientSnapshot: r.patientSnapshot,
             status: r.status,
+            isPartial: r.isPartial,
+            finalResultIds: r.finalResultIds,
             registeredOn: r.registeredOn,
             collectedOn: r.collectedOn,
             reportedOn: r.reportedOn,

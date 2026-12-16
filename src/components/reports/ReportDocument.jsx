@@ -121,7 +121,7 @@ export default function ReportDocument({
         const widalPanel = findWidalPanels(chunk.rows.map(({ row }) => row))[0];
         return (
           <article key={index} className="ar-report-page">
-            <div className="ar-report-watermark" aria-hidden="true" />
+            {!withoutLetterhead && <div className="ar-report-watermark" aria-hidden="true" />}
             <div className="ar-report-inner">
               <header className="ar-letterhead">
                 <div className="ar-letterhead-crest">
@@ -177,6 +177,11 @@ export default function ReportDocument({
                   </p>
                 </div>
               </section>
+              {(report.status !== 'Final' || Array.isArray(report.finalResultIds)) && (
+                <div style={{ textAlign: 'center', fontWeight: 700, fontSize: '11px' }}>
+                  {report.status !== 'Final' ? 'Draft' : report.isPartial ? 'Partial' : 'Verified'} Laboratory Result
+                </div>
+              )}
               {widalPanel ? <WidalReportSection panel={widalPanel} /> : <>
               <div className="ar-department">{String(heading).toUpperCase()}</div>
               <table className="ar-report-table">
@@ -226,7 +231,7 @@ export default function ReportDocument({
                           <td>
                             <span className="report-observed">
                               {flag && <span className="report-observed-flag">{flag}</span>}
-                              {!narrative && <b className="report-observed-value">{observed || (continuation ? '' : '—')}</b>}
+                              {!narrative && <b className="report-observed-value">{observed === 0 ? '0' : observed || (continuation ? '' : '—')}</b>}
                             </span>
                           </td>
                           <td>{continuation ? '' : test.unit}</td>

@@ -1,8 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import TestCategoryIcon from '../common/TestCategoryIcon';
-import PanelParameterSelector, { defaultSelectedParameterIds, isMultiParameterTest } from './PanelParameterSelector';
-import { useApp } from '../../context/AppContext';
-import { getBookingVisibilityScopeId } from '../../utils/reportVisibility';
 import './CategoryInvestigationPicker.css';
 
 export default function CategoryInvestigationPicker({
@@ -12,7 +9,6 @@ export default function CategoryInvestigationPicker({
   loadingGroups = false,
   onSelectionChange,
 }) {
-  const { currentUser, labProfile } = useApp();
   const testGroupsList = useMemo(() => testGroups.map((group) => group.rawGroup || group), [testGroups]);
   const testsLookupMap = useMemo(() => {
     const byName = new Map();
@@ -26,18 +22,11 @@ export default function CategoryInvestigationPicker({
   const [isFocused, setIsFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTests, setSelectedTests] = useState([]);
-  const [parameterSelections, setParameterSelections] = useState({});
   const [activeIndex, setActiveIndex] = useState(-1);
-  const bookingVisibilityScopeId = useRef(getBookingVisibilityScopeId()).current;
 
   const containerRef = useRef(null);
   const inputRef = useRef(null);
   const dropdownItemsRef = useRef(null);
-  const visibilityScope = useMemo(() => ({
-    userId: currentUser?._id || currentUser?.id || '',
-    laboratoryId: labProfile?.id || currentUser?.laboratory?._id || currentUser?.laboratory?.id || '',
-    recordId: bookingVisibilityScopeId,
-  }), [bookingVisibilityScopeId, currentUser, labProfile?.id]);
 
   // Ensure 'All' category is selected once groups are loaded
   useEffect(() => {
@@ -332,18 +321,6 @@ export default function CategoryInvestigationPicker({
     }
 
     setSelectedTests(next);
-    if (!isAlreadySelected && isMultiParameterTest(test)) {
-      setParameterSelections((current) => ({
-        ...current,
-        [test.id]: defaultSelectedParameterIds(test),
-      }));
-    } else if (isAlreadySelected) {
-      setParameterSelections((current) => {
-        const nextSelections = { ...current };
-        delete nextSelections[test.id];
-        return nextSelections;
-      });
-    }
     setSearchQuery('');
     if (inputRef.current) {
       inputRef.current.focus();
@@ -360,15 +337,6 @@ export default function CategoryInvestigationPicker({
       (t) => t.name.toLowerCase() !== testName.toLowerCase()
     );
     setSelectedTests(next);
-    const removed = selectedTests.find((test) => test.name.toLowerCase() === testName.toLowerCase());
-    if (removed) {
-      setParameterSelections((current) => {
-        const nextSelections = { ...current };
-        delete nextSelections[removed.id];
-        return nextSelections;
-      });
-    }
-
     if (onSelectionChange) {
       const total = next.reduce((sum, t) => sum + Number(t.rate || 0), 0);
       onSelectionChange(total);
@@ -560,14 +528,6 @@ export default function CategoryInvestigationPicker({
                   ✕
                 </button>
               </span>
-              {isMultiParameterTest(test) && (
-                <PanelParameterSelector
-                  test={test}
-                  selectedIds={parameterSelections[test.id] || defaultSelectedParameterIds(test)}
-                  onChange={(selectedIds) => setParameterSelections((current) => ({ ...current, [test.id]: selectedIds }))}
-                  visibilityScope={visibilityScope}
-                />
-              )}
             </React.Fragment>
           ))}
 
@@ -717,7 +677,6 @@ export default function CategoryInvestigationPicker({
         name="feeOverride"
         value={selectedTests.reduce((sum, t) => sum + Number(t.rate || 0), 0)}
       />
-      <input type="hidden" name="parameterVisibilityBookingScope" value={bookingVisibilityScopeId} />
     </div>
   );
 }

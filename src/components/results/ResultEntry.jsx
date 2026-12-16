@@ -11,6 +11,7 @@ export default function ResultEntry() {
   const { data, setData, finalise } = useApp();
   const [search, setSearch] = useState('');
   const [selectedReportId, setSelectedReportId] = useState(null);
+  const [loading, setLoading] = useState(false);
   const [loadFailure, setLoadFailure] = useState(null);
 
   const handleOpenPendingReport = async (report) => {
@@ -18,6 +19,7 @@ export default function ResultEntry() {
     setLoadFailure(null);
     const backendId = report.backendId || report.id;
     if (!backendId) return;
+    setLoading(true);
     try {
       const fresh = await api.getReport(backendId);
       if (fresh) {
@@ -38,6 +40,8 @@ export default function ResultEntry() {
       }
     } catch (error) {
       setLoadFailure({ reportId: report.id, message: error.message });
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -74,12 +78,13 @@ export default function ResultEntry() {
               <button type="button" onClick={() => handleOpenPendingReport(selected.report)}>Retry loading report</button>
             </div>
           )}
-          <ResultForm
+          {loading && <p role="status">Loading report...</p>}
+          {!loading && !loadFailure && <ResultForm
             key={selected.report.id}
             report={selected.report}
             patient={selected.patient}
             onFinalise={finalise}
-          />
+          />}
         </>
       ) : (
         <section className="panel result-queue">

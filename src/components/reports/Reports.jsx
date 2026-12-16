@@ -5,7 +5,7 @@ import EditReportModal from './EditReportModal';
 import './Reports.css';
 
 export default function Reports() {
-  const { finalReports, data, openReport } = useApp();
+  const { finalReports, data, openReport, getReportForEdit, setNotice } = useApp();
   const [editingReport, setEditingReport] = useState(null);
 
   const editingPatient = editingReport
@@ -26,7 +26,13 @@ export default function Reports() {
           reports={finalReports}
           patients={data.patients}
           onOpen={openReport}
-          onEdit={(report) => setEditingReport(report)}
+          onEdit={async (report) => {
+            try {
+              setEditingReport(await getReportForEdit(report.backendId || report.id));
+            } catch (error) {
+              setNotice({ type: 'error', message: error.message });
+            }
+          }}
         />
       </section>
 

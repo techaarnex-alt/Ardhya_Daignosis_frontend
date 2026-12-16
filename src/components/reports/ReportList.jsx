@@ -70,7 +70,7 @@ export default function ReportList({
                   <td>{report.createdOn}</td>
                   <td>
                     <span className={`status ${report.status.toLowerCase()}`}>
-                      {report.status}
+                      {report.isPartial ? 'Partial' : report.status}
                     </span>
                   </td>
                   <td className="report-actions-cell">

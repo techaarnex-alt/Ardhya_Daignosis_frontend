@@ -8,9 +8,8 @@ import React, {
 import { api } from '../api';
 import { subscribeToSession } from '../apiClient';
 import { EMPTY_LAB_PROFILE } from '../constants';
-import { normalizeReportItems, reportItemPayload } from '../utils/reportRows';
+import { normalizeReportItems } from '../utils/reportRows';
 import { createReportPdf, waitForReportPages } from '../utils/reportPdf';
-import { clearBookingVisibilityScopeId, transferBookingVisibilityPreferences } from '../utils/reportVisibility';
 import { useReportReadyNotifications } from './useReportReadyNotifications';
 import {
   normaliseDoctor,
@@ -145,6 +144,8 @@ const mapBackendReport = (r) => {
     collectedOn: r.collectedOn || '',
     createdAt: r.createdAt,
     reportedOn: r.reportedOn || '',
+    finalResultIds: r.finalResultIds,
+    isPartial: Boolean(r.isPartial),
     finalisedAt: r.finalisedAt || null,
     sampleType: r.sampleType || r.patientSnapshot?.sampleType || 'Blood',
     fee: reportFee,
@@ -771,13 +772,6 @@ export function AppProvider({ children }) {
     const report = backendResult.report ? mapBackendReport(backendResult.report) : null;
 
     if (report) {
-      transferBookingVisibilityPreferences({
-        userId: currentUser?._id || currentUser?.id,
-        laboratoryId: labProfile?.id || currentUser?.laboratory?._id || currentUser?.laboratory?.id,
-        bookingScopeId: String(form.get('parameterVisibilityBookingScope') || ''),
-        report,
-      });
-      clearBookingVisibilityScopeId(String(form.get('parameterVisibilityBookingScope') || ''));
     }
 
     setData((current) => ({
@@ -881,29 +875,14 @@ export function AppProvider({ children }) {
     return updatedReport;
   };
 
-  const finalise = async (report, event) => {
-    event.preventDefault();
-    const values = new FormData(event.currentTarget);
-    const customReportedOn = String(values.get('reportedOn') || date()).trim() || date();
-    const tests = report.tests.map((test) => ({
-      ...test,
-      value: String(test.value ?? '').trim(),
-      unit: String(values.get(`${test.name}-unit`) || test.unit || '').trim(),
-      range: String(values.get(`${test.name}-range`) || test.range || '').trim(),
-      remark: String(values.get(`${test.name}-remark`) || '').trim(),
-    }));
-    if (tests.some((test) => !test.optional && !test.formulaSnapshot && (test.optionIds ? !test.optionIds.length : !test.value))) {
-      setNotice('Enter every observed value before finalising.');
-      return;
-    }
-
+  const finalise = async (report, submission) => {
+    const customReportedOn = String(submission.reportedOn || date()).trim() || date();
+    const tests = report.tests;
     const targetId = report.backendId || report.id;
     let finalized;
     try {
-      const resultsPayload = tests.map(reportItemPayload);
       finalized = await api.finalizeReport(targetId, {
-        expectedVersion: report.version,
-        items: resultsPayload,
+        ...submission,
         reportedOn: customReportedOn,
       });
       reportReady.refresh.current?.();
@@ -915,6 +894,8 @@ export function AppProvider({ children }) {
     const updated = {
       ...report,
       status: 'Final',
+      finalResultIds: finalized.finalResultIds,
+      isPartial: finalized.isPartial,
       version: finalized?.version,
       reportedOn: finalized?.reportedOn || customReportedOn,
       finalisedAt: finalized?.finalisedAt || null,
@@ -1058,7 +1039,6 @@ export function AppProvider({ children }) {
 
       backendReport = await api.createReport({
         patientId: patientIdentifier,
-        ...(form.has('cbcParameterIds') && { cbcParameterIds: JSON.parse(form.get('cbcParameterIds')) }),
         doctorId: backendDoctorId,
         feeOverride: inputFee > 0 ? inputFee : undefined,
         sampleType,
@@ -1075,13 +1055,6 @@ export function AppProvider({ children }) {
     }
 
     const report = mapBackendReport(backendReport);
-    transferBookingVisibilityPreferences({
-      userId: currentUser?._id || currentUser?.id,
-      laboratoryId: labProfile?.id || currentUser?.laboratory?._id || currentUser?.laboratory?.id,
-      bookingScopeId: String(form.get('parameterVisibilityBookingScope') || ''),
-      report,
-    });
-    clearBookingVisibilityScopeId(String(form.get('parameterVisibilityBookingScope') || ''));
     setData((current) => ({ ...current, reports: [report, ...current.reports] }));
     setSelectedId(report.id);
     setBookingPickerKey((key) => key + 1);

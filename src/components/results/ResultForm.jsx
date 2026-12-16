@@ -1,3 +1,4 @@
+import { usePartialReport } from './PartialReport';
 import CalculationInputs from './subcomponents/CalculationInputs';
 import { api } from '../../api';
 import DynamicResultInput from './subcomponents/DynamicResultInput';
@@ -37,12 +38,17 @@ const DROPDOWN_RESULT_TESTS = new Set([
 const isDropdownResultTest = (name) => DROPDOWN_RESULT_TESTS.has(String(name || '').trim().toLowerCase());
 
 export default function ResultForm({ report: originalReport, patient, onFinalise }) {
-  const { testGroups, reorderReportTests, currentUser } = useApp();
+  const { setNotice, testGroups, reorderReportTests, currentUser } = useApp();
 
+  const partial = usePartialReport();
+  const [finalising, setFinalising] = useState(false);
   const [appliedRows, setAppliedRows] = useState({});
   const report = useMemo(() => ({
     ...originalReport,
-    tests: originalReport.tests.map((row) => ({ ...row, ...appliedRows[row.reportItemId] })),
+    tests: originalReport.tests.map((row) => ({
+      ...row, ...appliedRows[row.reportItemId],
+      parentPanelName: originalReport.bookedServices?.find((service) => service.serviceId === row.bookedServiceId)?.name || row.parentPanelName,
+    })),
   }), [originalReport, appliedRows]);
 
   // 1. Initial order:
@@ -79,8 +85,8 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
     (report.tests || []).forEach((t) => {
       const key = t.reportItemId || t.name;
       initial[key] = {
-        value: t.value || '',
-        optionIds: isDropdownResultTest(t.name) && ['select', 'radio', 'multi-select'].includes(t.resultConfig?.control)
+        value: t.value ?? '',
+        optionIds: ['select', 'radio', 'multi-select'].includes(t.resultConfig?.control)
           ? (t.selectedOptions || []).map((item) => item.id)
           : undefined,
         remark: t.remark || '',
@@ -230,17 +236,13 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
         const state = widalValues[widalEntry.panel.key] || getWidalPanelState(widalEntry.panel);
         return {
           ...test,
-          value: encodeWidalValue(state.rows[widalEntry.label], state.interpretation),
+          value: state.interpretation || Object.values(state.rows).some((row) => Object.values(row).some(Boolean))
+            ? encodeWidalValue(state.rows[widalEntry.label], state.interpretation) : '',
           optionIds: undefined,
           remark: test.remark || '',
         };
       }
       const vals = valuesMap[key] || {};
-      const reference = normalizeBinaryResult(test.range);
-      const binaryLabels = ['reactive', 'non-reactive'].includes(reference) ? ['non-reactive', 'reactive'] : ['negative', 'positive'];
-      const isBinary = ['negative', 'positive', 'reactive', 'non-reactive'].includes(reference) && !test.formulaSnapshot;
-      const binaryOptions = (test.resultConfig?.options || []).filter((item) => item.isActive && binaryLabels.includes(normalizeBinaryResult(item.label)));
-      const usesBinaryIds = binaryOptions.length === 2 && Array.isArray(vals.optionIds);
       const selection = getReferenceRangeSelection(test.range, patient?.gender);
       return {
         ...test,
@@ -249,22 +251,37 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
         // already-finalized historical rows.
         range: selection.range || test.range,
         rangeSelectionStatus: selection.reviewRequired ? 'review-required' : '',
-        value: vals.value !== undefined ? vals.value : test.value || '',
-        optionIds: isBinary && !usesBinaryIds ? undefined : vals.optionIds,
+        value: vals.value !== undefined ? vals.value : test.value ?? '',
+        optionIds: vals.optionIds,
         override: vals.override?.value && vals.override?.reason ? vals.override : undefined,
         remark: vals.remark !== undefined ? vals.remark : test.remark || '',
       };
     });
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    const incompleteWidal = widalPanels.some((panel) =>
-      !isWidalPanelComplete(widalValues[panel.key] || getWidalPanelState(panel))
-    );
+    const incompleteWidal = widalPanels.some((panel) => {
+      const state = widalValues[panel.key] || getWidalPanelState(panel);
+      const started = state.interpretation || Object.values(state.rows).some((row) => Object.values(row).some(Boolean));
+      return (!partial.enabled || started) && !isWidalPanelComplete(state);
+    });
     if (incompleteWidal) {
       setDraftMessage('Complete every Widal dilution and select RESULT before finalising.');
       return;
     }
-    onFinalise({ ...report, version: draftVersion, tests: observations() }, event);
+    if (finalising) return;
+    const reportedOn = new FormData(event.currentTarget).get('reportedOn');
+    const tests = observations();
+    setFinalising(true);
+    try {
+      const submission = await partial.prepareSubmission(report, tests.map(reportItemPayload));
+      if (submission) {
+        await onFinalise({ ...report, tests }, { ...submission, expectedVersion: draftVersion, reportedOn });
+      }
+    } catch (error) {
+      setDraftMessage(error.message);
+    } finally {
+      setFinalising(false);
+    }
   };
   const attemptedFormulaLoad = useRef(false);
   const applyApprovedFormulas = useCallback(async () => {
@@ -285,7 +302,7 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
 
   useEffect(() => {
     if (!canLoadApprovedFormulas || !draftVersion || attemptedFormulaLoad.current ||
-        !originalReport.tests.some((row) => row.formulaSnapshot || (!row.resultConfig && !row.value?.trim()))) return;
+        !originalReport.tests.some((row) => row.formulaSnapshot || (!row.resultConfig && !String(row.value ?? '').trim()))) return;
     attemptedFormulaLoad.current = true;
     applyApprovedFormulas();
   }, [applyApprovedFormulas, canLoadApprovedFormulas, draftVersion, originalReport.tests]);
@@ -306,13 +323,15 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
   };
 
   return (
-    <form className="panel result-form" onSubmit={handleSubmit}>
+    <form className="panel result-form" onInvalid={(event) => {
+      if (event.target === event.currentTarget.querySelector(':invalid') && event.target.validity.valueMissing) setNotice({ type: 'error', message: 'Complete required results or enable partial reporting.' });
+    }} onSubmit={handleSubmit}>
       <header>
         <div>
           <h2>
             {report.number} · {patientName(patient)}
           </h2>
-          <p>{orderedRows.map((test) => test.name).join(', ')}</p>
+          <p>{[...new Set(report.bookedServices?.length ? report.bookedServices.map((service) => service.name).filter(Boolean) : orderedRows.map((test) => test.parentPanelName || test.name))].join(', ')}</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           {report.hasCustomItemOrder && (
@@ -439,7 +458,7 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                 );
               }
               const currentVals = valuesMap[rowKey] || {
-                value: test.value || '',
+                value: test.value ?? '',
                 remark: test.remark || '',
               };
               const isDragging = dragIndex === index;
@@ -491,8 +510,9 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                     {test.parentPanelName && (
                       <span
                         style={{
-                          display: 'inline-block',
-                          marginLeft: '6px',
+                          display: 'block',
+                          width: 'fit-content',
+                          margin: '3px 0 0 12px',
                           fontSize: '10px',
                           padding: '1px 5px',
                           borderRadius: '3px',
@@ -504,7 +524,7 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                         {test.parentPanelName}
                       </span>
                     )}
-                    {test.category && (
+                    {!test.parentPanelName && test.category && (
                       <small className="result-test-category">
                         {test.category}
                       </small>
@@ -528,8 +548,8 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                           setPreviewValues((prev) => ({ ...prev, [rowKey]: currentVals }));
                         }
                       }}>
-                      {isNegativePositive ? (
-                        <select aria-label={test.name + ' result'} required={!test.optional}
+                      {isNegativePositive && !test.resultConfig ? (
+                        <select aria-label={test.name + ' result'} required={!partial.enabled && !test.optional}
                           value={binaryUsesIds ? currentVals.optionIds[0] || '' : (binaryLabels.find((option) => normalizeBinaryResult(option) === normalizeBinaryResult(currentVals.value)) || '')}
                           style={{ fontWeight: binaryAbnormal ? 700 : 400 }}
                           onChange={(event) => updateFieldValue(rowKey, binaryUsesIds ? 'optionIds' : 'value', binaryUsesIds ? (event.target.value ? [event.target.value] : []) : event.target.value, true)}>
@@ -537,8 +557,8 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                           {binaryUsesIds ? binaryOptions.map((item) => <option key={item.id} value={item.id}>{item.label}</option>) :
                             binaryLabels.map((option) => <option key={option} value={option}>{option}</option>)}
                         </select>
-                      ) : test.formulaSnapshot || test.resultConfig?.control === 'calculated' || (usesDropdown && test.resultConfig) ? (
-                        <DynamicResultInput test={test} value={test.formulaSnapshot ? calculated?.value : currentVals.value}
+                      ) : test.formulaSnapshot || test.resultConfig?.control === 'calculated' || test.resultConfig ? (
+                        <DynamicResultInput allowPartial={partial.enabled} test={test} value={test.formulaSnapshot ? calculated?.value : currentVals.value}
                           optionIds={currentVals.optionIds} onValue={(value) => updateFieldValue(rowKey, 'value', value)}
                           onOptions={(ids) => updateFieldValue(rowKey, 'optionIds', ids, true)} />
                       ) : test.testType === 'document' || test.inputType === 'multiline' ? (
@@ -551,7 +571,7 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                           }
                           placeholder="Enter narrative findings..."
                           style={{ width: '100%', fontSize: '12px', padding: '6px' }}
-                          required={!test.optional}
+                          required={!partial.enabled && !test.optional}
                         />
                       ) : usesDropdown && options.length ? (
                         <select
@@ -559,7 +579,7 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                           aria-label={test.name + ' result'}
                           value={currentVals.value}
                           onChange={(e) => updateFieldValue(rowKey, 'value', e.target.value, true)}
-                          required={!test.optional}
+                          required={!partial.enabled && !test.optional}
                         >
                           <option value="">Select result</option>
                           {currentVals.value && !options.includes(currentVals.value) && (
@@ -573,7 +593,7 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                           aria-label={test.name + ' result'}
                           value={currentVals.value}
                           onChange={(e) => updateFieldValue(rowKey, 'value', e.target.value, true)}
-                          required={!test.optional}
+                          required={!partial.enabled && !test.optional}
                         >
                           <option value="">Select result</option>
                           {currentVals.value && !bloodGroupOptions.includes(currentVals.value) && (
@@ -588,7 +608,7 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                           aria-label={test.name + ' result'}
                           value={currentVals.value}
                           onChange={(e) => updateFieldValue(rowKey, 'value', e.target.value)}
-                          required={!test.optional}
+                          required={!partial.enabled && !test.optional}
                         />
                       )}
                     </div>
@@ -683,8 +703,9 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
         </div>
         <div className="flex flex-wrap gap-2">
           {draftMessage && <p role="status">{draftMessage}</p>}
-          <button type="button" disabled={savingDraft} onClick={saveDraft}>Save draft</button>
-          {canFinalize && <button type="submit" disabled={savingDraft}>Finalise report</button>}
+          <button type="button" disabled={savingDraft || finalising} onClick={saveDraft}>Save draft</button>
+          {canFinalize && partial.controls(savingDraft || finalising)}
+          {canFinalize && <button type="submit" disabled={savingDraft || finalising}>Finalise report</button>}
         </div>
       </footer>
     </form>

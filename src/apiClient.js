@@ -45,13 +45,13 @@ function normalizeError(error) {
   return failure;
 }
 
-async function send(path, method, body, signal, accessToken, sessionRequest = false) {
+async function send(path, method, body, signal, accessToken, sessionRequest = false, includeMeta = false) {
   const headers = {};
   if (accessToken) headers.Authorization = 'Bearer ' + accessToken;
   if (sessionRequest) headers['X-Session-Request'] = '1';
   try {
     const res = await client.request({ url: path, method, data: body, signal, headers });
-    return res.data.data;
+    return includeMeta ? res.data : res.data.data;
   } catch (error) {
     if (axios.isCancel(error)) throw new DOMException('Request canceled', 'AbortError');
     throw normalizeError(error);
@@ -89,7 +89,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const transient = (error) => error.name !== 'AbortError' &&
   (error.status === undefined || [502, 503, 504].includes(error.status));
 
-export async function request(path, method = 'GET', body, signal) {
+export async function request(path, method = 'GET', body, signal, { includeMeta = false } = {}) {
   const revision = generation;
   let recovered = false;
   let retries = 0;
@@ -98,7 +98,7 @@ export async function request(path, method = 'GET', body, signal) {
     if (revision !== generation) throw sessionExpired();
     const sentToken = token;
     try {
-      const result = await send(path, method, body, signal, sentToken);
+      const result = await send(path, method, body, signal, sentToken, false, includeMeta);
       if (revision !== generation) throw sessionExpired();
       return result;
     } catch (error) {

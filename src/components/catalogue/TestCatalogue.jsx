@@ -127,6 +127,11 @@ export default function TestCatalogue() {
 
       const res = await api.getCatalogueTests(route.category, params);
       if (!isActive()) return;
+      const lastPage = Math.max(1, res?.pagination?.pages ?? 1);
+      if (res?.pagination && currentPage > lastPage) {
+        setCurrentPage(lastPage);
+        return;
+      }
       setTests(Array.isArray(res) ? res : (res?.tests || []));
       if (res?.pagination) {
         setPagination(res.pagination);
@@ -164,29 +169,6 @@ export default function TestCatalogue() {
   const handlePageSizeChange = (size) => {
     setPageSize(size);
     setCurrentPage(1);
-  };
-
-  // Move test up / down within category (Level 2 Reordering)
-  const handleMoveTest = async (index, delta) => {
-    if (route.category === 'All') return;
-    const targetIndex = index + delta;
-    if (targetIndex < 0 || targetIndex >= tests.length) return;
-
-    const nextTests = [...tests];
-    const temp = nextTests[index];
-    nextTests[index] = nextTests[targetIndex];
-    nextTests[targetIndex] = temp;
-
-    setTests(nextTests);
-
-    try {
-      const orderedIds = nextTests.map((t) => t.id || t._id);
-      await api.reorderCategoryTests(route.category, orderedIds);
-      setNotice('Test order updated successfully.');
-    } catch (err) {
-      setNotice(err.message || 'Failed to update test order.');
-      fetchTests();
-    }
   };
 
   // Save category reordering (Level 1 Reordering)
@@ -288,9 +270,9 @@ export default function TestCatalogue() {
             searchQuery={searchQuery}
             onSearchChange={handleSearchChange}
             testTypeFilter={testTypeFilter}
-            onTestTypeFilterChange={setTestTypeFilter}
+            onTestTypeFilterChange={(type) => { setTestTypeFilter(type); setCurrentPage(1); }}
             statusFilter={statusFilter}
-            onStatusFilterChange={setStatusFilter}
+            onStatusFilterChange={(status) => { setStatusFilter(status); setCurrentPage(1); }}
             pageSize={pageSize}
             onPageSizeChange={handlePageSizeChange}
             currentPage={currentPage}
@@ -303,8 +285,6 @@ export default function TestCatalogue() {
               )
             }
             onDeleteTest={handleDeleteTest}
-            onMoveUp={(index) => handleMoveTest(index, -1)}
-            onMoveDown={(index) => handleMoveTest(index, 1)}
             onAddNewTest={() =>
               navigateTo(`/test-catalogue/${encodeURIComponent(route.category === 'All' ? 'Haematology' : route.category)}/new`)
             }

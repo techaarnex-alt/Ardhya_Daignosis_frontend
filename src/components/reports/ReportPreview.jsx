@@ -1,7 +1,6 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
 import ReportDocument from './ReportDocument';
-import { reportWithLocalVisibility } from '../../utils/reportVisibility';
 
 export default function ReportPreview() {
   const {
@@ -16,14 +15,9 @@ export default function ReportPreview() {
     isGeneratingReportPdf,
     shareReportPdf,
     setView,
-    currentUser,
   } = useApp();
 
-  const reportForDisplay = selected && reportWithLocalVisibility(selected, {
-    userId: currentUser?._id || currentUser?.id || '',
-    laboratoryId: labProfile?.id || currentUser?.laboratory?._id || currentUser?.laboratory?.id || '',
-    recordId: selected.backendId || selected.id || '',
-  });
+
 
   if (!selected || !selectedPatient) {
     return (
@@ -71,7 +65,7 @@ export default function ReportPreview() {
       </header>
 
       <ReportDocument
-        report={reportForDisplay}
+        report={selected}
         patient={selectedPatient}
         labProfile={labProfile}
         withoutLetterhead={

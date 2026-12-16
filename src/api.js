@@ -207,7 +207,7 @@ export const api = {
   getCatalogueCategories() {
     return request('/test-catalogue/categories');
   },
-  getCatalogueTests(category = 'All', params = {}) {
+  async getCatalogueTests(category = 'All', params = {}) {
     const query = new URLSearchParams({
       limit: String(params.limit ?? 0),
       ...(params.page ? { page: String(params.page) } : {}),
@@ -215,7 +215,12 @@ export const api = {
       ...(params.testType ? { testType: params.testType } : {}),
       ...(params.status ? { status: params.status } : {}),
     }).toString();
-    return request(`/test-catalogue/categories/${encodeURIComponent(category)}/tests?${query}`);
+    const path = `/test-catalogue/categories/${encodeURIComponent(category)}/tests?${query}`;
+    const { data, meta } = await request(path, 'GET', undefined, undefined, { includeMeta: true });
+    if (Array.isArray(data) && meta?.pagination) {
+      return { tests: data, pagination: meta.pagination };
+    }
+    return data;
   },
   getCatalogueTest(testId) {
     return request(`/test-catalogue/tests/${encodeURIComponent(testId)}`);
